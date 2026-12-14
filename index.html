@@ -1,0 +1,1635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Production Planning</title>
+<style>
+html{color-scheme:light}
+:root{
+  --bg:#f5f4f0; --panel:#fff; --ink:#1d2428; --muted:#66707a; --line:#e3e1da;
+  --accent:#1f5f8b; --accent-soft:#e4eef6; --ok:#2f7d4f; --ok-soft:#e3f2e8;
+  --warn:#a3620a; --warn-soft:#fbf0dc; --bad:#b3261e; --bad-soft:#fbe6e4;
+  --radius:10px; --shadow:0 1px 2px rgba(0,0,0,.06),0 2px 8px rgba(0,0,0,.04);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+header{position:sticky;top:0;z-index:20;background:var(--panel);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:12px;padding:10px 16px;flex-wrap:wrap}
+h1{font-size:17px;margin:0 8px 0 0;white-space:nowrap}
+h1 small{display:block;font-size:11px;color:var(--muted);font-weight:500}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tab{border:1px solid transparent;background:none;padding:6px 11px;border-radius:999px;color:var(--muted);font-weight:600}
+.tab:hover{background:var(--bg)}
+.tab.on{background:var(--ink);color:#fff}
+.seg .tab.on{background:var(--accent)}
+.spacer{flex:1}
+.btn{border:1px solid var(--line);background:var(--panel);padding:6px 12px;border-radius:8px;font-weight:600}
+.btn:hover{border-color:#c9c6bc}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{color:var(--bad);border-color:#ecc6c2}
+.btn.sm{padding:3px 8px;font-size:12px}
+.stats{display:flex;gap:10px;padding:0 16px 10px;flex-wrap:wrap}
+.stat{background:var(--bg);border-radius:8px;padding:6px 12px}
+.stat b{font-size:16px}
+.stat span{color:var(--muted);font-size:12px;display:block}
+.filters{display:flex;gap:8px;padding:10px 16px;flex-wrap:wrap;align-items:center}
+.filters input[type=search]{min-width:200px}
+input[type=text],input[type=search],input[type=number],select,textarea{border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 8px;min-width:0}
+textarea{width:100%;resize:vertical;min-height:54px}
+label.chk{display:inline-flex;gap:6px;align-items:center;cursor:pointer;user-select:none}
+main{padding:0 16px 40px}
+/* Board */
+.board{display:flex;gap:12px;overflow-x:auto;padding-bottom:12px;align-items:flex-start}
+.col{flex:0 0 268px;background:#ebe9e3;border-radius:var(--radius);padding:8px;min-height:120px}
+.col.drop{outline:2px dashed var(--accent);outline-offset:-2px}
+.col h3{font-size:13px;margin:2px 4px 8px;display:flex;justify-content:space-between;color:#3b4349}
+.col h3 span{color:var(--muted);font-weight:500}
+.card{background:var(--panel);border-radius:8px;box-shadow:var(--shadow);margin-bottom:8px;overflow:hidden;cursor:pointer;border:1px solid transparent}
+.card:hover{border-color:#c9c6bc}
+.card.dragging{opacity:.4}
+.banner{font-size:11px;font-weight:700;padding:3px 9px;color:#fff;display:flex;justify-content:space-between;gap:6px}
+.card .body{padding:8px 10px}
+.card .name{font-weight:700;display:flex;justify-content:space-between;gap:6px}
+.card .hrs{white-space:nowrap;color:var(--muted);font-weight:600}
+.card .meta{color:var(--muted);font-size:12px;margin-top:2px}
+.chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.chip{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--bg);color:#3b4349;white-space:nowrap}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}
+.chip.warn{background:var(--warn-soft);color:var(--warn)}
+.chip.bad{background:var(--bad-soft);color:var(--bad)}
+.chip.info{background:var(--accent-soft);color:var(--accent)}
+.prog{height:4px;background:var(--bg);border-radius:4px;margin-top:8px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--ok)}
+.card.done .body{padding:5px 10px}
+.card.done .name{font-weight:600;color:var(--muted)}
+.gate{margin-top:6px;font-size:11px;color:var(--warn)}
+/* Tables */
+.tablewrap{overflow-x:auto;background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#faf9f6;font-size:12px;color:var(--muted);position:sticky;top:0;cursor:pointer;white-space:nowrap}
+tbody tr:hover{background:#faf9f6}
+tr.click{cursor:pointer}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.section-title{font-size:15px;margin:18px 0 8px}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+/* Drawer */
+.scrim{position:fixed;inset:0;background:rgba(20,24,28,.35);z-index:40;display:none}
+.scrim.on{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--panel);z-index:50;transform:translateX(100%);transition:transform .2s;display:flex;flex-direction:column;box-shadow:-4px 0 24px rgba(0,0,0,.12)}
+.drawer.on{transform:none}
+.drawer .head{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.drawer .head h2{font-size:17px;margin:0;flex:1}
+.drawer .content{overflow-y:auto;padding:4px 16px 30px;flex:1}
+fieldset{border:none;padding:0;margin:14px 0 0}
+legend{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:6px;padding:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.grid .full{grid-column:1/-1}
+.field{display:flex;flex-direction:column;gap:3px}
+.field>span{font-size:12px;color:var(--muted)}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+.sub{border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:8px;background:#fcfbf9}
+.sub .row{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px}
+.hint{font-size:12px;color:var(--muted)}
+.alert{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:8px 10px;font-size:13px;margin-top:10px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;z-index:60;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1;pointer-events:auto}
+.toast button{margin-left:12px;background:none;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:6px;padding:2px 10px}
+.todo-intro{background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 14px;margin-bottom:12px}
+.todo-intro b{font-size:15px}
+.todo-sec{margin:18px 0 8px;font-size:14px;display:flex;gap:8px;align-items:baseline}
+.todo-sec span{color:var(--muted);font-weight:500;font-size:13px}
+.tj{background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:8px;overflow:hidden;display:flex}
+.tj .bar{width:6px;flex:none;padding:0}
+.tj .in{padding:9px 12px;flex:1;min-width:0}
+.tj-head{cursor:pointer;display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+.tj-head b{font-size:15px}
+.tj-head span{color:var(--muted);font-size:12px}
+.steps{list-style:none;margin:6px 0 0;padding:0}
+.steps li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.steps li:first-child{border-top:none}
+.steps .t{flex:1 1 260px}
+.steps .t small{display:block;color:var(--muted)}
+.steps .pri0 .t::before{content:"● ";color:var(--bad)}
+.steps .pri1 .t::before{content:"● ";color:var(--warn)}
+.steps .pri2 .t::before,.steps .pri3 .t::before,.steps .pri4 .t::before{content:"● ";color:#b9b6ad}
+.next{margin-top:6px;font-size:12px;color:var(--accent);font-weight:600}
+.nextbox{background:var(--accent-soft);border-radius:8px;padding:8px 10px;margin-top:10px}
+.nextbox .steps li{border-top-color:#cfdfeb}
+.more summary,.fold>summary{cursor:pointer;color:var(--accent);font-size:13px;font-weight:600;padding:4px 0}
+.fold>summary{list-style-position:outside}
+.shop-head{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.shop-head .seg2{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--panel)}
+.shop-head .seg2 button{border:none;background:none;padding:6px 12px;font-weight:600;color:var(--muted)}
+.shop-head .seg2 button.on{background:var(--accent);color:#fff}
+.shop-date{margin:16px 0 6px;font-size:14px}
+.shop-date span{color:var(--muted);font-weight:500;font-size:13px}
+.ask{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);background:var(--panel);z-index:55;transform:translateX(100%);transition:transform .2s;display:flex;flex-direction:column;box-shadow:-4px 0 24px rgba(0,0,0,.12)}
+.ask.on{transform:none}
+.ask .head{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.ask .head h2{font-size:17px;margin:0;flex:1}
+.ask .log{flex:1;overflow-y:auto;padding:12px 16px}
+.ask .msg{margin-bottom:12px;white-space:pre-wrap;line-height:1.5}
+.ask .msg.me{background:var(--accent-soft);border-radius:10px;padding:8px 10px;margin-left:40px}
+.ask .msg.ai{background:var(--bg);border-radius:10px;padding:8px 10px}
+.ask .presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.ask .presets button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 11px;font-size:13px;text-align:left}
+.ask .presets button:hover{border-color:var(--accent);color:var(--accent)}
+.ask form{display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--line)}
+.ask form textarea{flex:1;min-height:44px;max-height:140px;font-size:16px}
+.ask .copy{margin-top:6px}
+.steps li.go{cursor:pointer;border-radius:6px;padding-left:6px;padding-right:6px;margin:0 -6px}
+.steps li.go:hover{background:var(--accent-soft)}
+.steps li.go:focus-visible{outline:2px solid var(--accent)}
+.focusbar{position:sticky;top:-4px;z-index:5;margin:8px 0 4px;background:#fff7e6;border:1px solid #f0d59a;border-radius:10px;padding:10px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.focusbar.ok{background:var(--ok-soft);border-color:#b9dcc6}
+.focusbar .fb-t{flex:1 1 240px}
+.focusbar .fb-t small{display:block;color:var(--muted)}
+.focusbar .fb-t .fb-h{color:var(--warn)}
+.focusbar .fb-k{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--warn);color:#fff;margin-right:4px}
+.focusbar.ok .fb-k{background:var(--ok)}
+.focusbar .fb-a{display:flex;gap:6px}
+.hl{outline:3px solid #f2a516;outline-offset:3px;border-radius:8px;animation:hlp 1.2s ease-in-out 2}
+@keyframes hlp{50%{outline-color:#ffd47a}}
+@media (prefers-reduced-motion: reduce){.hl{animation:none}}
+.tab .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;line-height:18px}
+.pct{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.box{background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px}
+.big{font-size:28px;font-weight:700}
+.modal{position:fixed;inset:0;z-index:70;background:rgba(20,24,28,.4);display:flex;align-items:center;justify-content:center;padding:16px}
+.modal .dlg{background:var(--panel);border-radius:12px;padding:18px;max-width:440px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.modal .dlg p{margin:0 0 14px}
+.modal .acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
+.menu{position:absolute;right:16px;top:52px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.15);z-index:30;display:none;min-width:240px;padding:6px}
+.menu.on{display:block}
+.menu button{display:block;width:100%;text-align:left;border:none;background:none;padding:9px 10px;border-radius:7px}
+.menu button:hover{background:var(--bg)}
+.sync{font-size:12px;color:var(--muted);white-space:nowrap}
+#whoBtn{display:inline-flex;align-items:center;gap:6px}
+#whoBtn img{width:20px;height:20px;border-radius:50%}
+.hist{font-size:13px;border-left:2px solid var(--line);padding-left:10px;margin-top:6px}
+.hist div{margin-bottom:8px}
+.hist .when{color:var(--muted);font-size:12px}
+.roles{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+.roles td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+fieldset:disabled{opacity:.85}
+.banner-msg{margin:10px 16px 0;background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:8px 12px}
+@media (max-width:640px){
+  .grid,.checks{grid-template-columns:1fr}
+  .col{flex-basis:240px}
+  h1 small{display:none}
+  header{position:static}
+  .bar{gap:8px;padding:10px 12px}
+  .stats{flex-wrap:nowrap;overflow-x:auto;padding:0 12px 10px}
+  .stat{flex:0 0 auto;padding:5px 10px}
+  .filters{padding:10px 12px} main{padding:0 12px 40px}
+  .filters input[type=search]{min-width:0;flex:1 1 100%}
+}
+</style>
+</head>
+<body>
+<!-- Firebase sign-in and data layer. Gives the board the same small API it used on claude.ai. -->
+<div id="auth" class="auth-wrap" hidden>
+  <form class="auth" id="authForm" autocomplete="on">
+    <h2>Production Planning</h2>
+    <p class="hint" id="authMsg">Sign in to see the board.</p>
+    <div id="authFields">
+      <label class="field"><span>Email</span><input type="email" id="authEmail" autocomplete="username" required></label>
+      <label class="field" id="authNameRow" hidden><span>Your name</span><input id="authName" autocomplete="name"></label>
+      <label class="field"><span>Password</span><input type="password" id="authPass" autocomplete="current-password" minlength="8" required></label>
+    </div>
+    <div class="auth-acts" id="authActs">
+      <button class="btn primary" id="authGo" type="submit">Sign in</button>
+      <button class="btn" id="authSwap" type="button">Create an account</button>
+      <button class="btn link" id="authForgot" type="button">Forgot password</button>
+    </div>
+    <div class="auth-acts" id="authWait" hidden>
+      <button class="btn primary" id="authVerified" type="button">I've verified my email</button>
+      <button class="btn" id="authResend" type="button">Send the email again</button>
+      <button class="btn" id="authOut" type="button">Sign out</button>
+    </div>
+  </form>
+</div>
+<style>
+#auth[hidden],#auth [hidden]{display:none!important}
+.auth-wrap{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px}
+.auth{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;width:100%;max-width:380px;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+.auth h2{margin:0 0 4px}
+.auth .field{display:block;margin:10px 0}
+.auth .field input{width:100%}
+.auth-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.btn.link{border:none;background:none;color:var(--accent);padding-left:4px}
+.team-list td{padding:4px 6px}
+</style>
+<script>
+// The board calls claude.use('db' | 'user' | 'downloads'). Here those come from Firebase once someone is signed in.
+(function(){
+  let ready; const p = new Promise(r=>ready=r);
+  window.__fbReady = ready;
+  window.claude = { use: name => p.then(api => api[name] ? api[name] : Promise.reject({code:'not_available'})) };
+})();
+</script>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut, updateProfile, connectAuthEmulator } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js';
+import { initializeFirestore, collection, doc, onSnapshot, setDoc, deleteDoc, getDoc, getDocs, connectFirestoreEmulator, persistentLocalCache } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js';
+import { firebaseConfig } from './firebase-config.js';
+
+const $a = s => document.getElementById(s);
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const fs = initializeFirestore(app, { ignoreUndefinedProperties: true });
+if (window.__FB_EMULATOR) { connectAuthEmulator(auth, 'http://127.0.0.1:9099', {disableWarnings:true}); connectFirestoreEmulator(fs, '127.0.0.1', 8080); }
+
+let mode = 'in', started = false;
+const show = (msg, wait=false) => {
+  $a('auth').hidden = false; $a('authMsg').textContent = msg;
+  $a('authFields').hidden = wait; $a('authActs').hidden = wait; $a('authWait').hidden = !wait;
+};
+const setMode = m => { mode = m; $a('authNameRow').hidden = m !== 'up'; $a('authGo').textContent = m === 'up' ? 'Create account' : 'Sign in'; $a('authSwap').textContent = m === 'up' ? 'I have an account' : 'Create an account'; $a('authPass').autocomplete = m === 'up' ? 'new-password' : 'current-password'; };
+const nice = e => ({ 'auth/invalid-credential':'That email and password do not match.', 'auth/wrong-password':'That email and password do not match.', 'auth/user-not-found':'That email and password do not match.', 'auth/email-already-in-use':'There is already an account for that email. Sign in instead.', 'auth/weak-password':'Use a password of at least 8 characters.', 'auth/too-many-requests':'Too many tries. Wait a few minutes and try again.', 'auth/invalid-email':'That email address does not look right.', 'auth/operation-not-allowed':'New accounts are turned off. Ask the owner to add you.' }[e && e.code] || ('Something went wrong' + (e && e.code ? ' (' + e.code + ')' : '') + '.'));
+
+$a('authSwap').onclick = () => setMode(mode === 'up' ? 'in' : 'up');
+$a('authForm').onsubmit = async e => {
+  e.preventDefault();
+  const email = $a('authEmail').value.trim(), pass = $a('authPass').value;
+  try {
+    if (mode === 'up') {
+      if (pass.length < 8) return show('Use a password of at least 8 characters.');
+      const c = await createUserWithEmailAndPassword(auth, email, pass);
+      const name = $a('authName').value.trim(); if (name) await updateProfile(c.user, { displayName: name });
+      await sendEmailVerification(c.user);
+    } else await signInWithEmailAndPassword(auth, email, pass);
+  } catch (err) { show(nice(err)); }
+};
+$a('authForgot').onclick = async () => {
+  const email = $a('authEmail').value.trim(); if (!email) return show('Type your email first, then press Forgot password.');
+  try { await sendPasswordResetEmail(auth, email); } catch (e) {}
+  show('If that email has an account, a reset link is on its way.');
+};
+$a('authVerified').onclick = async () => { await auth.currentUser.reload(); await auth.currentUser.getIdToken(true); gate(auth.currentUser); };
+$a('authResend').onclick = async () => { try { await sendEmailVerification(auth.currentUser); show('Sent. Open the link in the email, then come back here.', true); } catch (e) { show(nice(e), true); } };
+$a('authOut').onclick = () => signOut(auth);
+window.__signOut = () => signOut(auth).then(() => location.reload());
+
+const snapAdapt = s => ({ docs: s.docs.map(d => ({ id: d.id, exists: true, data: () => d.data() })), metadata: { fromCache: s.metadata.fromCache } });
+function dbApi() {
+  return {
+    collection: name => ({
+      onSnapshot: (cb, err) => onSnapshot(collection(fs, name), s => cb(snapAdapt(s)), err),
+      doc: id => ({ set: v => setDoc(doc(fs, name, String(id)), v), delete: () => deleteDoc(doc(fs, name, String(id))) })
+    }),
+    doc: path => ({
+      onSnapshot: (cb, err) => onSnapshot(doc(fs, path), s => cb({ exists: s.exists(), data: () => s.data() }), err),
+      set: v => setDoc(doc(fs, path), v)
+    })
+  };
+}
+
+async function gate(user) {
+  if (!user) { setMode(mode); return show('Sign in to see the board.'); }
+  if (!user.emailVerified) return show(`We sent a link to ${user.email}. Open it to confirm your email, then press "I've verified my email".`, true);
+  const email = user.email.toLowerCase();
+  let role = null, name = user.displayName || email;
+  try {
+    const m = await getDoc(doc(fs, 'members', email));
+    if (m.exists()) { role = m.data().role; name = m.data().name || name; }
+    else {
+      // Only the owner's email may create its own member record (see firestore.rules).
+      try { await setDoc(doc(fs, 'members', email), { email, role: 'owner', name, addedAt: Date.now() }); role = 'owner'; } catch (e) { role = null; }
+    }
+  } catch (e) { role = null; }
+  if (!role) return show(`${user.email} is signed in but has not been given access. Ask the owner to add this email in Team.`, true);
+  $a('auth').hidden = true;
+  if (started) return; started = true;
+  const me = { id: email, name, avatarUrl: '', isOwner: role === 'owner', canEdit: role === 'owner' || role === 'editor' };
+  window.__fbMe = me; window.__fbFs = { fs, doc, setDoc, deleteDoc, getDocs, collection };
+  window.__fbReady({
+    db: dbApi(),
+    user: {
+      me: async () => me,
+      can: async () => me.canEdit,
+      profiles: async ids => { const out = {}; try { const all = await getDocs(collection(fs, 'members')); all.forEach(d => { if (ids.includes(d.id)) out[d.id] = { id: d.id, name: d.data().name || d.id }; }); } catch (e) {} return out; }
+    },
+    downloads: { save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/plain' })); a.download = filename; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); } }
+  });
+}
+onAuthStateChanged(auth, u => { if (started && !u) return location.reload(); gate(u); });
+</script>
+
+<header>
+  <div class="bar">
+    <h1>Production Planning<small>Student Works Painting · Yorkton</small></h1>
+    <div class="tabs" id="seasonTabs"></div>
+    <div class="tabs seg" id="viewTabs"></div>
+    <div class="spacer"></div>
+    <button class="btn" id="askBtn" hidden style="display:none">Ask</button>
+    <button class="btn primary" id="addJob">+ Job</button>
+    <span class="sync" id="sync"></span>
+    <button class="btn" id="whoBtn" title="Your access and how to share"><span id="who">Team</span></button>
+    <button class="btn" id="menuBtn" title="Data">Data ▾</button>
+    <div class="menu" id="menu">
+      <button data-act="export">Download a backup (JSON)</button>
+      <button data-act="copy">Copy backup to clipboard</button>
+      <button data-act="import">Import a backup…</button>
+    </div>
+  </div>
+  <div class="stats" id="stats"></div>
+</header>
+<div id="note"></div>
+<div class="filters" id="filters"></div>
+<main id="main"></main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="head"><h2 id="dTitle">Job</h2><button class="btn" id="dClose">Close</button></div>
+  <div class="content" id="dBody"></div>
+</aside>
+<div class="toast" id="toast"></div>
+<aside class="ask" id="ask" aria-hidden="true">
+  <div class="head"><h2>Ask Claude</h2><button class="btn sm" id="askNew">New chat</button><button class="btn" id="askClose">Close</button></div>
+  <div class="log" id="askLog"></div>
+  <form id="askForm"><textarea id="askBox" placeholder="Ask about the board, or ask for a client message…" rows="2"></textarea><button class="btn primary" id="askSend">Send</button></form>
+</aside>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<script>
+const KEY = 'swp-production-planner-v1';
+const STAGES = ['1. New','2. Choosing Colors','3. Test Patch','4. Pressure Wash','5. Ready','6. Payroll','7. Completed','8. Closed'];
+const TIMELINES = ['0. ASAP','1. May Start','1. Sooner The Better','2. May End','3. Jun Start','4. Jun End','5. July Start','6. July End','7. Aug Start','8. Aug End','9. Anytime'];
+const TL_COLOR = {'0. ASAP':'#c0392b','1. May Start':'#2e7d32','1. Sooner The Better':'#d35400','2. May End':'#558b2f','3. Jun Start':'#00838f','4. Jun End':'#1565c0','5. July Start':'#5e35b1','6. July End':'#8e24aa','7. Aug Start':'#ad1457','8. Aug End':'#6d4c41','9. Anytime':'#607d8b'};
+const CATEGORIES = ['Flexible Range','Monday Start','Rain Day List','Locked Dates'];
+const CAT_HINT = {
+  'Locked Dates':'Exact start date. Ideally interiors over $3,000. Keep the count low.',
+  'Rain Day List':'1–2 day interiors, $1,000–$2,500. 7:00 am same-day call on rain days; prep and test patch done ASAP.',
+  'Flexible Range':'Start can shift 2 days earlier or 3 later, 24 h notice. Must be at Ready before the range opens.',
+  'Monday Start':'Big jobs started Monday to finish by end of week or payroll cutoff.'
+};
+const PW = ['0. No PW Req','1. PW Required','2. PW Scheduled','3. PW Completed'];
+const TP = ['1. TP Required','2. TP Scheduled','3. TP Completed','4. TP Approved'];
+const TP_CONTACT = ['1. TP Required','3. TP Scheduled','4. TP Approved'];
+const TYPES = ['Interior','Exterior','Deck','Fence'];
+const FLAGS = [
+  ['flagHazardAnalysis','Hazard analysis done'],
+  ['flagNextDoorFlyers','30 next-door flyers delivered'],
+  ['flagTpPaintOrdered','Test patch paint ordered'],
+  ['flagProjectPaintOrdered','Project paint ordered'],
+  ['flagFinalPayment','Final payment collected'],
+  ['flagPayrollHours','Payroll hours entered'],
+  ['flagProductionPlanner','On production planner'],
+  ['inSchedule','On SIMON schedule'],
+];
+
+// ---------- state ----------
+// Board data lives in the artifact's database: one document per job, paint line,
+// test patch and season figure. localStorage holds only view preferences.
+// Season figures and quoting variance sit in their own collections so the database rules can
+// keep them owner-only (variance) and editor-readable (figures). History is one doc per job.
+const COLS = {jobs:'jobs', paintOrders:'paint', testPatches:'patches', seasonFigures:'figures', variance:'variance', history:'history'};
+let S = {jobs:[], paintOrders:[], testPatches:[], seasonFigures:[], variance:[], history:[], extraSeasons:[]};
+let db = null, dbState = 'loading', readOnly = false;
+let me = {id:null, name:'', avatarUrl:'', isOwner:false, canEdit:false}, canWrite = null, userApi = null;
+function writeOK(){ return !!db && !readOnly && canWrite !== false; }
+let ui = {season: new Date().getFullYear() + (new Date().getMonth()>=9 ? 1 : 0), view:'board', q:'', cat:'', tl:'', type:'', hideDone:false, sort:{key:'sortOrder',dir:1}, open:null};
+try{ Object.assign(ui, JSON.parse(localStorage.getItem(KEY+':ui')||'{}'), {open:null}); }catch(e){}
+ui.view = 'todo'; // always open on the to-do list
+
+function clone(o){return JSON.parse(JSON.stringify(o))}
+function docId(kind,item){ return String(kind==='seasonFigures'? item.season : (kind==='variance'||kind==='history')? item.jobId : item.id) }
+const VAR_FIELDS = ['quotingVarianceFlag','quotingVarianceAmount','quotingVarianceNote'];
+function bodyFor(kind,item){
+  const b = clone(item);
+  if(kind==='jobs') VAR_FIELDS.forEach(k=>delete b[k]);
+  return b;
+}
+function mergeVariance(){
+  for(const j of S.jobs){
+    const v = S.variance.find(x=>x.jobId===j.id);
+    j.quotingVarianceFlag = !!(v && v.flag); j.quotingVarianceAmount = v ? (v.amount ?? null) : null; j.quotingVarianceNote = v ? (v.note||'') : '';
+  }
+}
+function putVariance(j){ put('variance', {jobId:j.id, flag:!!j.quotingVarianceFlag, amount:j.quotingVarianceAmount ?? null, note:j.quotingVarianceNote||''}); }
+
+// ---- change history: one doc per job holding its latest entries
+const saved = new Map();
+const LOGGED = {jobs:'Job', paintOrders:'Paint line', testPatches:'Test patch', variance:'Quoting variance'};
+const LABELS = {clientName:'Client', status:'Stage', season:'Season', timeline:'Timeline', category:'Category', hrs:'Quoted hours', simonRef:'SIMON ref', jobType:'Job type',
+  confirmedDates:'Date notes', startNote:'Tentative start', colorPicked:'Colour picked', specialConditions:'Special conditions', pwStatus:'Pressure washing', pwHrs:'PW hours', tpStatus:'Test patch',
+  product:'Product', gloss:'Finish', colorName:'Colour', colorNum:'Colour #', details:'Details', simonGal:'SIMON gal', tpGal:'TP gal', projectGal:'Project gal',
+  orderedForTp:'Ordered for TP', orderedForProject:'Ordered for project', tpOrderDate:'TP order date', address:'Address', dateTime:'Date / time', numTests:'Tests',
+  areas:'Areas', whereText:'Where', paintType:'Paint', withPw:'With PW', notes:'Notes', done:'Done', clientConfirmed:'Client confirmed', contactStatus:'Status',
+  flag:'Underquoted', amount:'Variance $', note:'Variance note'};
+function fmtVal(v){ if(v===true) return 'on'; if(v===false) return 'off'; if(v==null||v==='') return '(blank)'; const t=String(v); return t.length>80? t.slice(0,80)+'…' : t; }
+function logChange(kind, item, before, after){
+  if(!LOGGED[kind]) return;
+  const jobId = kind==='jobs'? item.id : item.jobId; if(jobId==null) return;
+  let changes;
+  if(after==null) changes = [['deleted']];
+  else if(before==null) changes = [['created']];
+  else {
+    const flagLabel = Object.fromEntries(FLAGS);
+    changes = [...new Set([...Object.keys(before),...Object.keys(after)])]
+      .filter(k=>!['sortOrder','id','jobId','client','clientName','season'].includes(k) || (kind==='jobs' && ['clientName','season'].includes(k)))
+      .filter(k=>!(kind==='jobs' && VAR_FIELDS.includes(k)))
+      .filter(k=>JSON.stringify(before[k])!==JSON.stringify(after[k]))
+      .map(k=>[LABELS[k]||flagLabel[k]||k, fmtVal(before[k]), fmtVal(after[k])]);
+  }
+  if(!changes.length) return;
+  const what = kind==='jobs'||kind==='variance' ? LOGGED[kind] : `${LOGGED[kind]}${(after||before||{}).colorName?' '+(after||before).colorName:''}`;
+  let h = S.history.find(x=>x.jobId===jobId);
+  if(!h){ h = {jobId, entries:[]}; S.history.push(h); }
+  h.entries = [...(h.entries||[]), {at:Date.now(), by:me.id, what, changes}].slice(-150);
+  put('history', h, 1500);
+  if(ui.open===jobId) renderHistory(jobId);
+}
+function savePrefs(){ try{ localStorage.setItem(KEY+':ui', JSON.stringify({season:ui.season,view:ui.view,hideDone:ui.hideDone})); }catch(e){} }
+
+const timers = new Map(), chains = new Map(), dirty = new Set();
+function setSync(){
+  const el = $('#sync'); if(!el) return;
+  el.textContent = !db ? (dbState==='local'?'Not saved online':'') : readOnly ? 'View only' : (timers.size||chains.size) ? 'Saving…' : 'All changes saved';
+}
+function put(kind, item, delay=500){
+  if(!writeOK()){ if(db) toast('You can view this board but not change it.'); return; }
+  const key = kind+'/'+docId(kind,item);
+  dirty.add(key);
+  clearTimeout(timers.get(key));
+  timers.set(key, setTimeout(()=>{
+    timers.delete(key);
+    const body = bodyFor(kind,item);
+    logChange(kind, item, saved.get(key), body);
+    saved.set(key, clone(body));
+    const prev = chains.get(key) || Promise.resolve();
+    const run = prev.then(()=>writeDoc(()=>db.collection(COLS[kind]).doc(docId(kind,item)).set(body)));
+    chains.set(key, run);
+    run.finally(()=>{ if(chains.get(key)===run){ chains.delete(key); if(!timers.has(key)) dirty.delete(key); } setSync(); });
+    setSync();
+  }, delay));
+  setSync();
+}
+function del(kind, item){
+  if(!writeOK()) return;
+  const key = kind+'/'+docId(kind,item);
+  if(kind!=='history'){ logChange(kind, item, saved.get(key), null); saved.delete(key); }
+  clearTimeout(timers.get(key)); timers.delete(key); dirty.add(key);
+  const prev = chains.get(key) || Promise.resolve();
+  const run = prev.then(()=>writeDoc(()=>db.collection(COLS[kind]).doc(docId(kind,item)).delete()));
+  chains.set(key, run);
+  run.finally(()=>{ if(chains.get(key)===run){ chains.delete(key); dirty.delete(key);} setSync(); });
+}
+async function writeDoc(fn){
+  try{ await fn(); }
+  catch(e){
+    if(e && e.code==='unavailable'){ await new Promise(r=>setTimeout(r,400+Math.random()*800)); try{ await fn(); return; }catch(e2){ e=e2; } }
+    if(e && e.code==='invalid_argument'){ toast('This change was not saved: your access does not allow it.'); }
+    else if(e && e.code==='quota_exceeded'){ toast('Storage is full, so this change was not saved. Delete old jobs or paint lines.'); }
+    else toast('A change could not be saved'+(e&&e.code?' ('+e.code+')':'')+'. Check your connection.');
+  }
+}
+function applySnap(kind, snap){
+  const list = S[kind], seen = new Set();
+  for(const d of snap.docs){
+    const key = kind+'/'+d.id; seen.add(d.id);
+    if(dirty.has(key)) continue;
+    const data = d.data(); if(!data) continue;
+    saved.set(key, clone(data));
+    const cur = list.find(x=>docId(kind,x)===d.id);
+    if(cur){ for(const k of Object.keys(cur)) if(!(k in data)) delete cur[k]; Object.assign(cur, clone(data)); }
+    else list.push(clone(data));
+  }
+  for(let i=list.length-1;i>=0;i--){ const id=docId(kind,list[i]); if(!seen.has(id) && !dirty.has(kind+'/'+id)) list.splice(i,1); }
+}
+let loadTimer;
+async function connect(){
+  db = await claude.use('db').catch(()=>null);
+  identify();
+  if(!db){ dbState='local'; showNote('The saved board cannot be reached. Check your connection and reload.'); renderAll(); return; }
+  const loaded = {};
+  loadTimer = setTimeout(()=>{ if(dbState==='loading'){ showNote('The saved board cannot be reached yet. It will appear when the connection returns.'); } },10000);
+  for(const kind of Object.keys(COLS)){
+    db.collection(COLS[kind]).onSnapshot(snap=>{
+      applySnap(kind, snap);
+      if(kind==='jobs'||kind==='variance') mergeVariance();
+      if(kind==='history' && ui.open!=null) renderHistory(ui.open);
+      if(!snap.metadata.fromCache) loaded[kind]=true;
+      if(dbState==='loading' && Object.keys(COLS).every(k=>loaded[k])){ dbState='ready'; clearTimeout(loadTimer); showNote(''); if(!seasons().includes(ui.season)) ui.season = seasons()[0]; renderAll(); }
+      else liveRender();
+    }, e=>{ clearTimeout(loadTimer); if(dbState==='loading') dbState='error'; showNote('The saved board could not be loaded'+(e&&e.code?' ('+e.code+')':'')+'. Reload the page to try again.'); renderAll(); });
+  }
+  db.doc('meta/settings').onSnapshot(snap=>{ if(!dirty.has('meta/settings')){ S.extraSeasons = (snap.exists && snap.data().extraSeasons) ? [...snap.data().extraSeasons] : []; liveRender(); } }, ()=>{});
+  setSync();
+}
+async function identify(){
+  userApi = await claude.use('user').catch(()=>null);
+  if(!userApi) return;
+  const m = await userApi.me(); me = {id:m.id, name:m.name, avatarUrl:m.avatarUrl, isOwner:m.isOwner, canEdit:m.canEdit};
+  canWrite = await userApi.can('data.write');
+  initAsk();
+  if(canWrite===null && !me.canEdit && !me.isOwner) canWrite = null; // not told: let a refused write decide
+  renderAll();
+}
+function roleLabel(){ return me.isOwner ? 'Owner' : me.canEdit ? 'Editor' : writeOK() ? 'Can edit jobs' : db ? 'View only' : ''; }
+function saveMeta(){
+  if(!writeOK()) return;
+  dirty.add('meta/settings');
+  const body = {extraSeasons:[...S.extraSeasons]};
+  writeDoc(()=>db.doc('meta/settings').set(body)).finally(()=>dirty.delete('meta/settings'));
+}
+let liveT;
+function liveRender(){
+  clearTimeout(liveT);
+  liveT = setTimeout(()=>{
+    if(ui.open!=null && !S.jobs.find(j=>j.id===ui.open)){ closeDrawer(); toast('That job was deleted.'); }
+    renderHeader();
+    const a = document.activeElement;
+    if(!(a && $('#main').contains(a) && a.matches('input,select,textarea'))) renderMain();
+  },120);
+}
+function showNote(msg){ $('#note').innerHTML = msg ? `<div class="banner-msg">${esc(msg)}</div>` : ''; }
+
+// in-page dialogs (the viewer blocks alert/confirm/prompt)
+function ask(message, {ok='OK', cancel='Cancel', danger=false, input=null}={}){
+  return new Promise(res=>{
+    const m = document.createElement('div'); m.className='modal';
+    m.innerHTML = `<div class="dlg" role="dialog" aria-modal="true"><p>${esc(message)}</p>${input!=null?`<input type="text" style="width:100%" value="${esc(input)}">`:''}<div class="acts">${cancel?`<button class="btn" data-a="0">${esc(cancel)}</button>`:''}<button class="btn ${danger?'danger':'primary'}" data-a="1">${esc(ok)}</button></div></div>`;
+    const done = v=>{ m.remove(); document.removeEventListener('keydown',key,true); res(v); };
+    const key = e=>{ if(e.key==='Escape'){ e.stopPropagation(); done(input!=null?null:false); } if(e.key==='Enter' && input!=null){ done(m.querySelector('input').value); } };
+    m.addEventListener('click',e=>{ const b=e.target.closest('[data-a]'); if(b) done(b.dataset.a==='1' ? (input!=null? m.querySelector('input').value : true) : (input!=null?null:false)); else if(e.target===m) done(input!=null?null:false); });
+    document.addEventListener('keydown',key,true);
+    document.body.appendChild(m);
+    (m.querySelector('input')||m.querySelector('[data-a="1"]')).focus();
+  });
+}
+function nextId(arr){ return arr.reduce((m,x)=>Math.max(m,+x.id||0),0)+1 }
+function seasons(){ const s = new Set([...S.jobs.map(j=>j.season), ...(S.extraSeasons||[])]); if(!s.size) s.add(new Date().getFullYear()); return [...s].sort(); }
+
+// ---------- helpers ----------
+const $ = s=>document.querySelector(s);
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function num(v){ const n = parseFloat(v); return isFinite(n)?n:0 }
+function fmtH(n){ return (Math.round(n*100)/100).toLocaleString(undefined,{maximumFractionDigits:2}) }
+function money(n){ return '$'+n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) }
+function short(s){ return String(s||'').replace(/^\d+\.\s*/,'') }
+function stageIndex(st){ const i = STAGES.indexOf(st); if(i>=0) return i; if(/^8\./.test(st||'')) return 7; return 0; }
+function isDone(j){ return stageIndex(j.status)>=6 }
+function types(j){ return String(j.jobType||'').split(',').map(s=>s.trim()).filter(Boolean) }
+function isExterior(j){ const t = types(j); return t.includes('Exterior')||t.includes('Deck')||t.includes('Fence') }
+function allChecked(j){ return FLAGS.every(([k])=>j[k]) }
+function checkedCount(j){ return FLAGS.filter(([k])=>j[k]).length }
+function readyIssues(j){
+  const out=[];
+  if(j.tpStatus && j.tpStatus!=='4. TP Approved') out.push('colour not confirmed ('+short(j.tpStatus)+')');
+  if(j.pwStatus==='1. PW Required') out.push('pressure wash not scheduled');
+  if(!j.flagProjectPaintOrdered) out.push('project paint not ordered');
+  return out;
+}
+function suggestedProjectGal(simonGal){
+  const n = parseFloat(simonGal); if(!isFinite(n)) return '';
+  return Math.max(0, Math.round((n*0.3-1)*100)/100);
+}
+let toastT;
+function toast(msg, undo){
+  const t=$('#toast'); t.textContent=msg;
+  if(undo){ const b=document.createElement('button'); b.textContent='Undo'; b.onclick=()=>{ undo(); t.classList.remove('on'); }; t.appendChild(b); }
+  t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'), undo?6000:3200);
+}
+
+// ---------- next steps: the Production Manager's checklist, worked out from each job ----------
+function shortDate(){ return new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'}); }
+// changes: [[kind, object, {field:value}]] — applied, saved, and undoable as one step
+function applyChanges(changes, msg){
+  const prev = changes.map(([k,o,patch])=>[k,o,Object.fromEntries(Object.keys(patch).map(f=>[f,o[f]]))]);
+  changes.forEach(([k,o,patch])=>{ Object.assign(o,patch); put(k,o,0); });
+  renderAll(); if(ui.open!=null){ const keep=$('#dBody').scrollTop; openJob(ui.open); $('#dBody').scrollTop=keep; }
+  toast(msg, ()=>{ prev.forEach(([k,o,patch])=>{ Object.assign(o,patch); put(k,o,0); }); renderAll(); if(ui.open!=null) openJob(ui.open); });
+}
+const URGENT_TL = ['0. ASAP','1. Sooner The Better'];
+// A paint line's colour counts as not picked when nothing names it, or it says TBD / to be picked.
+// The "Colour picked" checkbox on the line (colorPicked true/false) overrides this guess.
+const TBD_RE = /\b(tbd|tba|tbc|to be (decided|picked|chosen|confirmed)|not (yet )?(picked|chosen))\b|\?/i;
+function colourPicked(p){
+  if(p.colorPicked===true) return true;
+  if(p.colorPicked===false) return false;
+  const name = String(p.colorName||'').trim(), numb = String(p.colorNum||'').trim(), prod = String(p.product||'');
+  if(TBD_RE.test(name) || TBD_RE.test(numb)) return false;
+  if(name || numb) return true;
+  return /•\s*[^•\s][^•]*$/.test(prod) || /\b[A-Z]{1,3}-?\d{2,4}\b/.test(prod); // colour written into the product text
+}
+function lineLabel(p){
+  const what = [p.product, p.gloss].filter(Boolean).join(' ').trim() || 'Blank paint line (no product or colour entered)';
+  const where = String(p.details||'').trim();
+  return where ? `${what}: ${where.length>70?where.slice(0,70)+'…':where}` : what;
+}
+function unpicked(j){ return S.paintOrders.filter(p=>p.jobId===j.id && !colourPicked(p)); }
+function startTime(j){ const n=String(j.startNote||'').trim(); if(!n) return null; const t=Date.parse(n.replace(/(\d)(st|nd|rd|th)\b/,'$1')+' '+j.season); return isFinite(t)? t : null; }
+function urgency(j){ return URGENT_TL.includes(j.timeline) || j.category==='Rain Day List'; }
+function jobSteps(j){
+  const out = [], si = stageIndex(j.status), ext = isExterior(j);
+  const pos = S.paintOrders.filter(p=>p.jobId===j.id), tps = S.testPatches.filter(t=>t.jobId===j.id);
+  const hot = urgency(j) ? 1 : 2;
+  const add = (pri, text, why, btn) => out.push({pri, text, why, btn, col: !!(btn && btn.col), key: text.replace(/\s*\(.*\)\s*$/,''), target: btn && btn.target});
+  const setJ = (patch,msg) => ({run:()=>applyChanges([['jobs',j,patch]], msg), target:`[data-f="${Object.keys(patch)[0]}"]`});
+  if(si>=7) return out;
+  if(si===6){ // Completed: closeout
+    if(!j.flagFinalPayment) add(3,'Collect the final payment','The job is completed.',{label:'Mark collected',...setJ({flagFinalPayment:true},'Final payment marked collected.')});
+    if(!j.flagPayrollHours) add(3,'Enter painter hours in payroll','',{label:'Mark entered',...setJ({flagPayrollHours:true},'Payroll hours marked entered.')});
+    if(j.flagFinalPayment && j.flagPayrollHours) add(3,'Close the job','Payment and payroll are done.',{label:'Move to Closed',...setJ({status:'8. Closed'},'Moved to Closed.')});
+    return out;
+  }
+  // Ready gate: a job at Ready must really be ready
+  if(si===4){
+    if(j.tpStatus && j.tpStatus!=='4. TP Approved') add(0,'At Ready, but the colour is not confirmed','The crew cannot start until the client confirms the test patch.',{label:'Client confirmed',...setJ({tpStatus:'4. TP Approved'},'Colour marked confirmed.')});
+    if(j.pwStatus==='1. PW Required') add(0,'At Ready, but pressure washing is not scheduled',`Book ${j.pwHrs||'the quoted'} PW hours 5 to 10 days before painting, Monday to Friday.`,{label:'Mark PW scheduled',...setJ({pwStatus:'2. PW Scheduled'},'Pressure washing marked scheduled.')});
+    if(!j.flagProjectPaintOrdered) add(0,'At Ready, but project paint is not ordered','Paint must be ordered and on site before the crew starts.',{label:'Mark paint ordered',run:()=>orderProject(j), target:'[data-f="flagProjectPaintOrdered"]'});
+  }
+  // colours not picked: one step per paint line, naming it
+  if(si<6){
+    const cols = unpicked(j);
+    for(const p of cols) add(si>=2 || urgency(j) ? 1 : 2, `Colour not picked: ${lineLabel(p)}`, String(p.colorName||'').trim()? `Currently: "${p.colorName}"` : (si>=2? 'Needed before the test patch.' : 'Ask the client when they choose colours.'), {label:'Enter colour', open:true, target:`[data-po="${p.id}"] [data-p="colorName"]`, col:true});
+    if(!S.paintOrders.some(p=>p.jobId===j.id) && si<=2) add(si>=2?1:2,'No colours recorded yet','Add a paint line for each area and colour once the client chooses.',{label:'Add paint line',run:()=>{ $('#addPo')?.click(); }, inDrawer:true, target:'#addPo', col:true});
+  }
+  if(si>=2 && si<=4 && !String(j.startNote||'').trim()) add(4,'Add a tentative start date','A note is fine, like "week of June 8" or "after the 22nd".',{label:'Add start note', open:true, target:'[data-f="startNote"]'});
+  if(si===0){
+    if(!j.timeline || !j.category) add(4,'Set the timeline and scheduling category','Scheduling picks jobs by timeline. Most jobs are Flexible Range.',{label:'Open job',open:true,target:!j.timeline?'[data-f="timeline"]':'[data-f="category"]'});
+    add(2,'Contact the client about colours','New booking. Move it on once colour choices have started.',{label:'Move to Choosing Colors',...setJ({status:'2. Choosing Colors'},'Moved to Choosing Colors.')});
+  }
+  if(si>=1 && si<=4){
+    // test patch
+    if(j.tpStatus==='1. TP Required' || (!j.tpStatus && si<=2)){
+      if(!tps.length) add(hot,'Book a test patch','No appointment yet.'+(urgency(j)?' This job is urgent, so prep it first.':''),{label:'Add appointment',run:()=>{ $('#addTp')?.click(); }, inDrawer:true, target:'#addTp'});
+      else if(!tps.some(t=>t.dateTime && t.dateTime!=='TBD')) add(hot,'Set a date for the test patch','The appointment has no date yet.',{label:'Open job',open:true,target:`[data-tp="${tps[0].id}"] [data-t="dateTime"]`});
+      else add(hot,'Mark the test patch scheduled','An appointment has a date.',{label:'Mark scheduled',...setJ({tpStatus:'2. TP Scheduled'},'Test patch marked scheduled.')});
+    }
+    if(j.tpStatus==='2. TP Scheduled') add(hot,'Do the test patch, then mark it done',(tps.find(t=>t.dateTime)?.dateTime? 'Booked: '+tps.find(t=>t.dateTime).dateTime : ''),{label:'Mark done',...setJ({tpStatus:'3. TP Completed'},'Test patch marked completed.')});
+    if(j.tpStatus==='3. TP Completed') add(hot,'Get the client to confirm the colour','The readiness clock starts when the client confirms.',{label:'Client confirmed',...setJ({tpStatus:'4. TP Approved'},'Colour marked confirmed.')});
+    // test patch paint
+    const tpNeed = pos.filter(p=>!p.orderedForTp && num(p.tpGal)>0);
+    if(['1. TP Required','2. TP Scheduled'].includes(j.tpStatus) && tpNeed.length) add(hot,`Order test patch paint (${tpNeed.length} colour${tpNeed.length>1?'s':''})`,tpNeed.map(p=>[p.product,p.colorName].filter(Boolean).join(' ')).join(', '),{label:'Mark ordered',run:()=>applyChanges([...tpNeed.map(p=>['paintOrders',p,{orderedForTp:true,tpOrderDate:shortDate()}]),['jobs',j,{flagTpPaintOrdered:true}]],'Test patch paint marked ordered.'), target:`[data-po="${tpNeed[0].id}"] [data-p="orderedForTp"]`});
+    // project paint once colour is confirmed
+    if(j.tpStatus==='4. TP Approved' && !j.flagProjectPaintOrdered && si<4){
+      const gal = pos.reduce((s,p)=>s+(String(p.projectGal??'').trim()!==''? num(p.projectGal) : num(suggestedProjectGal(p.simonGal))),0);
+      add(hot,'Colour confirmed: order project paint', pos.length? `About ${fmtH(gal)} gal across ${pos.length} line${pos.length>1?'s':''}. Must be on site before the crew starts.` : 'Add the paint lines first.',{label:'Mark paint ordered',run:()=>orderProject(j), target:'[data-f="flagProjectPaintOrdered"]'});
+    }
+    // pressure washing
+    if(ext && j.pwStatus==='1. PW Required' && si>=2 && si<4) add(hot,'Schedule pressure washing',`${j.pwHrs||'?'} h quoted. Book it 5 to 10 days before painting, Monday to Friday preferred.`,{label:'Mark scheduled',...setJ({pwStatus:'2. PW Scheduled'},'Pressure washing marked scheduled.')});
+    if(j.pwStatus==='2. PW Scheduled' && si>=3) add(hot,'Pressure washing booked: mark it done after the visit','',{label:'Mark completed',...setJ({pwStatus:'3. PW Completed'},'Pressure washing marked completed.')});
+    // prep checklist
+    if(si>=2 && !j.flagHazardAnalysis) add(2,'Do the hazard analysis',(j.specialConditions||'').match(/ladder|roof|anchor|hard/i)?'Special conditions: '+j.specialConditions.slice(0,90):'',{label:'Mark done',...setJ({flagHazardAnalysis:true},'Hazard analysis marked done.')});
+    if(si>=2 && ext && !j.flagNextDoorFlyers) add(2,'Deliver the 30 next-door flyers','',{label:'Mark delivered',...setJ({flagNextDoorFlyers:true},'Flyers marked delivered.')});
+    if(!j.flagProductionPlanner) add(2,'Put it on the production planner','',{label:'Mark done',...setJ({flagProductionPlanner:true},'Marked on the production planner.')});
+    if(si>=3 && !j.inSchedule) add(2,'Place it on the SIMON schedule','Schedule by payroll period, in hours per day.',{label:'Mark scheduled',...setJ({inSchedule:true},'Marked on the SIMON schedule.')});
+    // move the card along when its stage is finished
+    if(si<4){
+      const pwOpen = ext && ['1. PW Required','2. PW Scheduled'].includes(j.pwStatus);
+      const ready = j.tpStatus==='4. TP Approved' && j.flagProjectPaintOrdered && !pwOpen;
+      if(ready) add(1,'Everything is ready: move to Ready','Colour confirmed, paint ordered, pressure washing done or not needed.',{label:'Move to Ready',...setJ({status:'5. Ready'},'Moved to Ready.')});
+      else if(si<=2 && j.tpStatus==='4. TP Approved' && pwOpen) add(2,'Colour confirmed: move to Pressure Wash','',{label:'Move to Pressure Wash',...setJ({status:'4. Pressure Wash'},'Moved to Pressure Wash.')});
+      else if(si===1 && ['2. TP Scheduled','3. TP Completed'].includes(j.tpStatus)) add(2,'Colours chosen: move to Test Patch','',{label:'Move to Test Patch',...setJ({status:'3. Test Patch'},'Moved to Test Patch.')});
+    }
+    if(!j.timeline || !j.category) add(4,'Set the timeline and scheduling category','',{label:'Open job',open:true,target:!j.timeline?'[data-f="timeline"]':'[data-f="category"]'});
+  }
+  if(si===4 && !out.some(x=>x.pri===0) && j.inSchedule) add(2,'Ready and scheduled: move to Completed after the job','',{label:'Mark completed',...setJ({status:'7. Completed'},'Moved to Completed.')});
+  return out.sort((a,b)=>a.pri-b.pri);
+}
+function orderProject(j){
+  const pos = S.paintOrders.filter(p=>p.jobId===j.id && !p.orderedForProject);
+  applyChanges([...pos.map(p=>['paintOrders',p,{orderedForProject:true}]),['jobs',j,{flagProjectPaintOrdered:true}]],'Project paint marked ordered.');
+}
+function stepsHTML(steps, j, max=99, all=steps){
+  const li = (st)=>{ const i = all.indexOf(st); return `<li class="pri${st.pri} go" data-go="${j.id}:${i}" tabindex="0" role="button" title="Open and go to this item"><div class="t">${esc(st.text)}${st.why?`<small>${esc(st.why)}</small>`:''}</div>${st.btn && (writeOK()||st.btn.open)?`<button class="btn sm ${st.pri===0?'primary':''}" data-step="${j.id}:${i}">${esc(st.btn.label)}</button>`:''}</li>`; };
+  const top = steps.slice(0,max).map(li).join(''), rest = steps.slice(max).map(li).join('');
+  return `<ul class="steps">${top}</ul>${rest?`<details class="more"><summary>${steps.length-max} more step${steps.length-max>1?'s':''}</summary><ul class="steps">${rest}</ul></details>`:''}`;
+}
+function runStep(el){
+  const [id,i] = el.dataset.step.split(':').map(Number);
+  const j = S.jobs.find(x=>x.id===id); if(!j) return;
+  const st = jobSteps(j)[i]; if(!st || !st.btn) return; // same order as when rendered
+  if(st.btn.open || st.btn.inDrawer){ goStep(j, st); if(st.btn.inDrawer) setTimeout(()=>st.btn.run(), 60); }
+  else st.btn.run();
+}
+// ---------- focus mode: click a to-do item, land on the field, see it ticked off ----------
+function todoQueue(){
+  const out=[], rows = S.jobs.filter(j=>j.season===ui.season).map(j=>({j, all:jobSteps(j)})).filter(r=>r.all.length);
+  const tl = j=>{ const i=TIMELINES.indexOf(j.timeline); return i<0?99:i; };
+  const order = (a,b)=> ((startTime(a.j)??9e15)-(startTime(b.j)??9e15)) || tl(a.j)-tl(b.j) || (a.j.sortOrder??0)-(b.j.sortOrder??0);
+  const rest = rows.map(r=>({j:r.j, steps:r.all.filter(x=>!x.col)})).filter(r=>r.steps.length);
+  const push = list => list.forEach(r=>r.steps.forEach(st=>out.push({j:r.j, st})));
+  push(rest.filter(r=>r.steps[0].pri===0).sort(order));
+  push(rows.map(r=>({j:r.j, steps:r.all.filter(x=>x.col)})).filter(r=>r.steps.length).sort(order));
+  for(const pri of [1,2,3,4]) push(rest.filter(r=>r.steps[0].pri===pri).sort(order));
+  return out;
+}
+function goStep(j, st){
+  const q = todoQueue();
+  ui.focus = {jobId:j.id, key:st.key, text:st.text, why:st.why, target:st.target, idx: Math.max(0, q.findIndex(x=>x.j.id===j.id && x.st.key===st.key)), done:false};
+  if(ui.open!==j.id) openJob(j.id); else showFocus(true);
+}
+function currentFocusStep(){
+  const f = ui.focus; if(!f) return null;
+  const j = S.jobs.find(x=>x.id===f.jobId); if(!j) return null;
+  return jobSteps(j).find(x=>x.key===f.key) || null;
+}
+function showFocus(jump){
+  const bar = $('#focusbar'); const f = ui.focus;
+  if(!bar) return;
+  if(!f || f.jobId!==ui.open){ bar.innerHTML=''; bar.className=''; return; }
+  const st = currentFocusStep();
+  if(st){
+    bar.className = 'focusbar';
+    const can = writeOK() && st.btn && st.btn.run && !st.btn.inDrawer;
+    bar.innerHTML = `<div class="fb-t"><span class="fb-k">To do</span> ${esc(st.text)}${st.why?`<small>${esc(st.why)}</small>`:''}<small class="fb-h">${can ? 'Use the highlighted field below, or Mark complete.' : 'Fill in the highlighted field below. This ticks off on its own when done.'}</small></div>
+      <div class="fb-a">${can?`<button class="btn primary sm" id="fbDone">Mark complete</button>`:''}<button class="btn sm" id="fbSkip">Skip</button></div>`;
+    if(can) $('#fbDone').onclick = ()=>{ st.btn.run(); };
+    $('#fbSkip').onclick = ()=>nextStep();
+    if(jump) highlightTarget(st.target || f.target);
+  } else {
+    if(!f.done){ f.done = true; toast('Done: '+f.text); }
+    bar.className = 'focusbar ok';
+    bar.innerHTML = `<div class="fb-t"><span class="fb-k">Done</span> <s>${esc(f.text)}</s></div>
+      <div class="fb-a"><button class="btn primary sm" id="fbNext">Next item →</button><button class="btn sm" id="fbBack">Back to To do</button></div>`;
+    $('#fbNext').onclick = ()=>nextStep();
+    $('#fbBack').onclick = ()=>{ ui.focus=null; closeDrawer(); ui.view='todo'; renderAll(); };
+    document.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl'));
+  }
+}
+function nextStep(){
+  const f = ui.focus, q = todoQueue();
+  let i = f ? q.findIndex(x=>x.j.id===f.jobId && x.st.key===f.key) : -1;
+  const n = i>=0 ? q[i+1] : q[Math.min(f?f.idx:0, q.length-1)];
+  if(!n){ ui.focus=null; closeDrawer(); ui.view='todo'; renderAll(); toast('That was the last to-do item.'); return; }
+  goStep(n.j, n.st);
+}
+function highlightTarget(sel){
+  document.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl'));
+  if(!sel) return;
+  const el = $('#dBody').querySelector(sel); if(!el) return;
+  const box = el.closest('.field, label.chk, .sub') || el;
+  box.classList.add('hl');
+  setTimeout(()=>{ box.scrollIntoView({block:'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); if(el.matches('input,select,textarea')) el.focus({preventScroll:true}); }, 230);
+}
+function renderTodo(){
+  const jobs = S.jobs.filter(j=>j.season===ui.season);
+  const rows = jobs.map(j=>({j, steps:jobSteps(j)})).filter(r=>r.steps.length);
+  const tl = j=>{ const i=TIMELINES.indexOf(j.timeline); return i<0?99:i; };
+  // soonest tentative start first, then timeline
+  const order = (a,b)=> ((startTime(a.j)??9e15)-(startTime(b.j)??9e15)) || tl(a.j)-tl(b.j) || (a.j.sortOrder??0)-(b.j.sortOrder??0);
+  const colRows = rows.map(r=>({j:r.j, all:r.steps, steps:r.steps.filter(x=>x.col)})).filter(r=>r.steps.length).sort(order);
+  const restRows = rows.map(r=>({j:r.j, all:r.steps, steps:r.steps.filter(x=>!x.col)})).filter(r=>r.steps.length);
+  const sections = [
+    ['Fix before the crew arrives','Jobs at Ready that are not really ready', r=>r.steps[0].pri===0],
+    ['Colours not picked','Each colour still to choose, by job', null],
+    ['Urgent prep','ASAP, Sooner the Better and Rain Day List jobs', r=>r.steps[0].pri===1],
+    ['Prep pipeline','Get every job to Ready before its start, soonest timeline first', r=>r.steps[0].pri===2],
+    ['Closeout','Completed jobs still waiting on payment or payroll', r=>r.steps[0].pri===3],
+    ['Missing information','Fill these in so the job can be planned', r=>r.steps[0].pri===4],
+  ];
+  const total = rows.reduce((s,r)=>s+r.steps.length,0);
+  let html = `<div class="todo-intro"><b>${total ? `${total} next step${total>1?'s':''} on ${rows.length} job${rows.length>1?'s':''}, ${ui.season}` : `Nothing waiting for ${ui.season}`}</b>
+    <div class="hint">Worked out from each job card. Once a job is scheduled, the Production Manager owns getting it to Ready: colour confirmed, pressure washing 5 to 10 days before exterior painting, and paint ordered and on site before the crew starts. Ticking a step updates the job and can be undone.</div></div>`;
+  for(const [title,sub,test] of sections){
+    const list = test ? restRows.filter(test).sort(order) : colRows;
+    if(!list.length) continue;
+    const fold = title==='Closeout' || title==='Missing information';
+    const head = `<h3 class="todo-sec" style="display:inline-flex">${esc(title)} <span>${list.length} job${list.length>1?'s':''} · ${esc(sub)}</span></h3>`;
+    html += fold ? `<details class="fold"><summary>${head}</summary>` : head;
+    html += list.map(({j,steps,all})=>`<div class="tj"><div class="bar" style="background:${TL_COLOR[j.timeline]||'#90a4ae'}"></div><div class="in">
+      <div class="tj-head" data-job="${j.id}"><b>${esc(j.clientName||'Unnamed job')}</b><span>${esc(short(j.status))} · ${esc(short(j.timeline)||'no timeline')}${j.category?' · '+esc(j.category):''} · ${fmtH(num(j.hrs))} h · ${esc(j.jobType||'')}${j.startNote?' · Start: '+esc(j.startNote):''}</span></div>
+      ${stepsHTML(steps,j,title==='Colours not picked'?99:3,all)}</div></div>`).join('');
+    if(fold) html += '</details>';
+  }
+  $('#main').innerHTML = html;
+}
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-step]'); if(b){ e.stopPropagation(); runStep(b); return; }
+  const g=e.target.closest('[data-go]'); if(g && !e.target.closest('input,a,summary')){ e.stopPropagation(); const [id,i]=g.dataset.go.split(':').map(Number); const j=S.jobs.find(x=>x.id===id); const st=j&&jobSteps(j)[i]; if(st) goStep(j, st); } }, true);
+document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ') && e.target.matches && e.target.matches('[data-go]')){ e.preventDefault(); e.target.click(); } });
+
+function filteredJobs(season){
+  const q = ui.q.trim().toLowerCase();
+  return S.jobs.filter(j=>j.season===season)
+    .filter(j=>!ui.cat || (ui.cat==='(blank)'? !j.category : j.category===ui.cat))
+    .filter(j=>!ui.tl || j.timeline===ui.tl)
+    .filter(j=>!ui.type || types(j).includes(ui.type))
+    .filter(j=>!ui.hideDone || !isDone(j))
+    .filter(j=>!q || [j.clientName,j.specialConditions,j.confirmedDates,j.startNote,j.jobType,j.simonRef].join(' ').toLowerCase().includes(q))
+    .sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0));
+}
+
+// ---------- header ----------
+function renderHeader(){
+  const w = writeOK();
+  $('#addJob').style.display = w ? '' : 'none';
+  $('#menuBtn').style.display = (me.isOwner||me.canEdit||w) ? '' : 'none';
+  $('#menu [data-act="import"]').style.display = w ? '' : 'none';
+  const who = $('#who'); who.textContent = '';
+  if(me.avatarUrl){ const im=document.createElement('img'); im.src=me.avatarUrl; im.alt=''; who.appendChild(im); }
+  who.appendChild(document.createTextNode((me.name||'You')+(roleLabel()?' · '+roleLabel():'')));
+  if(!(me.isOwner||me.canEdit) && ui.view==='pct') ui.view='board';
+  $('#seasonTabs').innerHTML = seasons().map(s=>`<button class="tab ${s===ui.season?'on':''}" data-season="${s}">${s}</button>`).join('')
+    + (w?`<button class="tab" data-newseason title="Add a season">+</button>`:'');
+  const fixNow = S.jobs.filter(j=>j.season===ui.season && jobSteps(j).some(x=>x.pri===0)).length;
+  const views = [['todo','To do'+(fixNow?`<span class="n">${fixNow}</span>`:'')],['board','Board'],['table','Table'],['shop','Test patches & paint'],['paint','Paint orders']].concat((me.isOwner||me.canEdit)?[['pct','Percentages']]:[]);
+  $('#viewTabs').innerHTML = views.map(([k,l])=>`<button class="tab ${ui.view===k?'on':''}" data-view="${k}">${l}</button>`).join(''); // labels are fixed text
+  const all = S.jobs, cur = S.jobs.filter(j=>j.season===ui.season);
+  const open = js=>js.filter(j=>!isDone(j)).reduce((s,j)=>s+num(j.hrs),0);
+  const tot = js=>js.reduce((s,j)=>s+num(j.hrs),0);
+  const readyFlags = cur.filter(j=>stageIndex(j.status)===4 && readyIssues(j).length).length;
+  $('#stats').innerHTML = `
+    <div class="stat"><b>${fmtH(open(cur))}</b> / ${fmtH(tot(cur))} h<span>Work left, ${ui.season}</span></div>
+    <div class="stat"><b>${fmtH(open(all))}</b> / ${fmtH(tot(all))} h<span>Work left, all seasons</span></div>
+    <div class="stat"><b>${cur.filter(j=>!isDone(j)).length}</b> of ${cur.length}<span>Open jobs, ${ui.season}</span></div>
+    <div class="stat"><b>${cur.filter(j=>j.timeline==='0. ASAP' && !isDone(j)).length}</b><span>Open ASAP jobs</span></div>
+    <div class="stat"><b style="color:${readyFlags?'var(--warn)':'inherit'}">${readyFlags}</b><span>At Ready with gaps</span></div>`;
+}
+function renderFilters(){
+  const show = ['board','table'].includes(ui.view);
+  $('#filters').style.display = show?'flex':'none';
+  if(!show) return;
+  if($('#fq')) { return; } // already built; keep focus
+  $('#filters').innerHTML = `
+    <input type="search" id="fq" placeholder="Search client, notes…" value="${esc(ui.q)}">
+    <select id="fcat"><option value="">All categories</option>${CATEGORIES.map(c=>`<option ${ui.cat===c?'selected':''}>${c}</option>`).join('')}<option ${ui.cat==='(blank)'?'selected':''}>(blank)</option></select>
+    <select id="ftl"><option value="">All timelines</option>${TIMELINES.map(c=>`<option ${ui.tl===c?'selected':''}>${c}</option>`).join('')}</select>
+    <select id="ftype"><option value="">All job types</option>${TYPES.map(c=>`<option ${ui.type===c?'selected':''}>${c}</option>`).join('')}</select>
+    <label class="chk"><input type="checkbox" id="fdone" ${ui.hideDone?'checked':''}> Hide Completed / Closed</label>`;
+  $('#fq').oninput = e=>{ui.q=e.target.value; renderMain()};
+  $('#fcat').onchange = e=>{ui.cat=e.target.value; renderMain()};
+  $('#ftl').onchange = e=>{ui.tl=e.target.value; renderMain()};
+  $('#ftype').onchange = e=>{ui.type=e.target.value; renderMain()};
+  $('#fdone').onchange = e=>{ui.hideDone=e.target.checked; savePrefs(); renderMain()};
+}
+
+// ---------- board ----------
+function cardHTML(j){
+  const color = TL_COLOR[j.timeline] || '#90a4ae';
+  if(allChecked(j)) return `<div class="card done" draggable="${writeOK()}" data-job="${j.id}">
+      <div class="banner" style="background:${color}"><span>${esc(short(j.timeline)||'No timeline')}</span><span>✓ all done</span></div>
+      <div class="body"><div class="name"><span>${esc(j.clientName)}</span><span class="hrs">${fmtH(num(j.hrs))} h</span></div></div></div>`;
+  const chips = [];
+  if(j.category) chips.push(`<span class="chip info">${esc(j.category)}</span>`);
+  if(j.pwStatus && j.pwStatus!=='0. No PW Req') chips.push(`<span class="chip ${j.pwStatus==='3. PW Completed'?'ok':j.pwStatus==='2. PW Scheduled'?'':'warn'}">${esc(short(j.pwStatus))}</span>`);
+  if(j.tpStatus) chips.push(`<span class="chip ${j.tpStatus==='4. TP Approved'?'ok':j.tpStatus==='1. TP Required'?'warn':''}">${esc(short(j.tpStatus))}</span>`);
+  const unp = unpicked(j).length;
+  if(unp && stageIndex(j.status)<6) chips.push(`<span class="chip bad">${unp} colour${unp>1?'s':''} not picked</span>`);
+  if(j.flagProjectPaintOrdered) chips.push(`<span class="chip ok">Paint ordered</span>`);
+  if(j.inSchedule) chips.push(`<span class="chip ok">In SIMON</span>`);
+  if(j.quotingVarianceFlag) chips.push(`<span class="chip bad">Variance ${j.quotingVarianceAmount!=null?money(num(j.quotingVarianceAmount)):''}</span>`);
+  if(!/^[1-8]\. (New|Choosing Colors|Test Patch|Pressure Wash|Ready|Payroll|Completed|Closed)$/.test(j.status||'')) chips.push(`<span class="chip bad" title="Status in the data is not a known stage">Status: ${esc(j.status)}</span>`);
+  const issues = stageIndex(j.status)===4 ? readyIssues(j) : [];
+  const pct = Math.round(checkedCount(j)/FLAGS.length*100);
+  return `<div class="card" draggable="${writeOK()}" data-job="${j.id}">
+    <div class="banner" style="background:${color}"><span>${esc(short(j.timeline)||'No timeline')}</span><span></span></div>
+    <div class="body">
+      <div class="name"><span>${esc(j.clientName)}</span><span class="hrs">${fmtH(num(j.hrs))} h</span></div>
+      <div class="meta">${esc(j.jobType||'—')}${j.specialConditions?' · '+esc(j.specialConditions.length>70?j.specialConditions.slice(0,70)+'…':j.specialConditions):''}</div>
+      ${j.startNote?`<div class="meta"><b>Start:</b> ${esc(j.startNote)}</div>`:''}
+      ${j.confirmedDates?`<div class="meta">📅 ${esc(j.confirmedDates)}</div>`:''}
+      <div class="chips">${chips.join('')}</div>
+      ${issues.length?`<div class="gate">⚠ Ready gate: ${esc(issues.join(', '))}</div>`:''}
+      ${(()=>{ const n=jobSteps(j)[0]; return n?`<div class="next">Next: ${esc(n.text)}</div>`:''; })()}
+      <div class="prog" title="${checkedCount(j)} of ${FLAGS.length} checks"><i style="width:${pct}%"></i></div>
+    </div></div>`;
+}
+function renderBoard(){
+  const jobs = filteredJobs(ui.season);
+  const cols = STAGES.map((st,i)=>{
+    const js = jobs.filter(j=>stageIndex(j.status)===i);
+    const hrs = js.reduce((s,j)=>s+num(j.hrs),0);
+    return `<div class="col" data-stage="${esc(st)}"><h3>${esc(short(st))} <span>${js.length} · ${fmtH(hrs)} h</span></h3>${js.map(cardHTML).join('')}</div>`;
+  }).join('');
+  $('#main').innerHTML = `<div class="board">${cols}</div>`;
+  // drag & drop
+  let dragId=null;
+  $('#main').querySelectorAll('.card').forEach(c=>{
+    c.addEventListener('dragstart',e=>{dragId=+c.dataset.job; c.classList.add('dragging'); e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',dragId)});
+    c.addEventListener('dragend',()=>c.classList.remove('dragging'));
+  });
+  $('#main').querySelectorAll('.col').forEach(col=>{
+    col.addEventListener('dragover',e=>{e.preventDefault(); col.classList.add('drop')});
+    col.addEventListener('dragleave',()=>col.classList.remove('drop'));
+    col.addEventListener('drop',e=>{
+      e.preventDefault(); col.classList.remove('drop');
+      const j = S.jobs.find(x=>x.id===dragId); if(!j || !writeOK()) return;
+      // place before the card under the pointer
+      const target = [...col.querySelectorAll('.card')].find(c=>{const r=c.getBoundingClientRect(); return e.clientY < r.top + r.height/2 && +c.dataset.job!==j.id});
+      setStatus(j, col.dataset.stage);
+      reorder(j, target? +target.dataset.job : null, col.dataset.stage);
+      put('jobs', j, 0); renderAll();
+    });
+  });
+}
+function reorder(j, beforeId, stage){
+  // Give the moved job a sortOrder between its new neighbours, so only this job is written.
+  const list = S.jobs.filter(x=>x.season===j.season && x!==j).sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0));
+  let idx = beforeId!=null ? list.findIndex(x=>x.id===beforeId) : -1;
+  if(idx<0){ let last=-1; list.forEach((x,i)=>{ if(stageIndex(x.status)===stageIndex(stage)) last=i; }); idx = last+1; }
+  const before = list[idx-1], after = list[idx];
+  const a = before? (before.sortOrder??0) : (after? (after.sortOrder??0)-1 : 0);
+  const b = after? (after.sortOrder??0) : a+1;
+  j.sortOrder = (a+b)/2;
+}
+function setStatus(j, st){
+  if(j.status===st) return;
+  j.status = st;
+  if(st==='5. Ready'){ const iss = readyIssues(j); if(iss.length) toast(`${j.clientName} moved to Ready, but: ${iss.join(', ')}`); }
+}
+
+// ---------- table ----------
+function renderTable(){
+  const cols = [
+    ['clientName','Client'],['status','Stage'],['timeline','Timeline'],['category','Category'],['hrs','Hrs',1],
+    ['jobType','Type'],['pwStatus','PW'],['pwHrs','PW hrs',1],['tpStatus','Test patch'],['checks','Checks',1],['startNote','Tentative start'],['confirmedDates','Date notes']];
+  const k = ui.sort.key, d = ui.sort.dir;
+  const val = (j,key)=> key==='startNote'? (startTime(j) ?? (j.startNote? 8e15 : 9e15)) : key==='checks'?checkedCount(j): key==='hrs'||key==='pwHrs'? num(j[key]) : key==='status'? stageIndex(j.status) : String(j[key]??'').toLowerCase();
+  const jobs = filteredJobs(ui.season).sort((a,b)=>{const A=val(a,k),B=val(b,k); return (A>B?1:A<B?-1:0)*d});
+  const total = jobs.reduce((s,j)=>s+num(j.hrs),0);
+  $('#main').innerHTML = `<div class="tablewrap"><table><thead><tr>${cols.map(([key,l,n])=>`<th class="${n?'num':''}" data-sort="${key}">${l}${k===key?(d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>
+    ${jobs.map(j=>`<tr class="click" data-job="${j.id}">
+      <td><b>${esc(j.clientName)}</b>${j.simonRef?` <span class="muted">#${esc(j.simonRef)}</span>`:''}</td>
+      <td>${esc(j.status)}</td>
+      <td><span class="chip" style="background:${TL_COLOR[j.timeline]||'#90a4ae'};color:#fff">${esc(short(j.timeline))}</span></td>
+      <td>${esc(j.category)}</td><td class="num">${fmtH(num(j.hrs))}</td><td>${esc(j.jobType)}</td>
+      <td>${esc(short(j.pwStatus))}</td><td class="num">${esc(j.pwHrs)}</td><td>${esc(short(j.tpStatus))}</td>
+      <td class="num">${checkedCount(j)}/${FLAGS.length}</td><td>${esc(j.startNote||'')}</td><td class="muted">${esc(j.confirmedDates)}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td colspan="4"><b>${jobs.length} jobs</b></td><td class="num"><b>${fmtH(total)}</b></td><td colspan="7"></td></tr></tfoot></table></div>`;
+  $('#main').querySelectorAll('th[data-sort]').forEach(th=>th.onclick=()=>{ const key=th.dataset.sort; ui.sort = {key, dir: ui.sort.key===key? -ui.sort.dir : 1}; renderMain(); });
+}
+
+// ---------- paint orders ----------
+function jobName(id){ const j=S.jobs.find(x=>x.id===id); return j?j.clientName:'' }
+function renderPaint(){
+  const lines = S.paintOrders.filter(p=>p.season===ui.season).sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0));
+  const needTp = lines.filter(p=>!p.orderedForTp && num(p.tpGal)>0).length;
+  const needProj = lines.filter(p=>!p.orderedForProject).length;
+  $('#main').innerHTML = `<p class="hint">One line per colour or product. <b>Suggested project gal</b> = 30% of the SIMON figure less the 1 test patch gallon (never below 0). It never overwrites a project figure you entered. ${needTp} line(s) still need test patch paint ordered; ${needProj} still need project paint ordered.</p>
+  <div class="tablewrap"><table><thead><tr><th>Client</th><th>Product</th><th>Finish</th><th>Colour</th><th>Details</th><th class="num">SIMON gal</th><th class="num">Suggested</th><th class="num">Project gal</th><th class="num">TP gal</th><th>TP ordered</th><th>TP order date</th><th>Project ordered</th></tr></thead><tbody>
+  ${lines.map(p=>`<tr class="click" data-job="${p.jobId||''}" data-po="${p.id}">
+    <td><b>${esc(p.client||jobName(p.jobId))}</b>${!S.jobs.find(j=>j.id===p.jobId)?' <span class="chip bad">not linked</span>':''}</td>
+    <td>${esc(p.product)}</td><td>${esc(p.gloss)}</td><td>${esc(p.colorName)} <span class="muted">${esc(p.colorNum)}</span></td><td class="muted">${esc(p.details)}</td>
+    <td class="num">${esc(p.simonGal)}</td><td class="num muted">${esc(suggestedProjectGal(p.simonGal))}</td><td class="num">${esc(p.projectGal)}</td><td class="num">${esc(p.tpGal)}</td>
+    <td><input type="checkbox" data-pflag="orderedForTp" data-id="${p.id}" ${p.orderedForTp?'checked':''}></td>
+    <td>${esc(p.tpOrderDate)}</td>
+    <td><input type="checkbox" data-pflag="orderedForProject" data-id="${p.id}" ${p.orderedForProject?'checked':''}></td></tr>`).join('') || `<tr><td colspan="12" class="empty">No paint order lines for ${ui.season}. Add them from a job.</td></tr>`}
+  </tbody></table></div>`;
+  $('#main').querySelectorAll('[data-pflag]').forEach(cb=>{
+    cb.disabled = !writeOK();
+    cb.onclick = e=>e.stopPropagation();
+    cb.onchange = ()=>{ const p=S.paintOrders.find(x=>x.id===+cb.dataset.id); p[cb.dataset.pflag]=cb.checked; put('paintOrders',p,0); renderHeader(); };
+  });
+}
+
+// ---------- test patches ----------
+function renderTP(){
+  const rows = S.testPatches.filter(t=>t.season===ui.season).sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0));
+  $('#main').innerHTML = `<p class="hint">A test patch counts as done when the client has confirmed the colour.</p>
+  <div class="tablewrap"><table><thead><tr><th>Client</th><th>Address</th><th>When</th><th class="num">Tests</th><th>Areas</th><th>Where</th><th>Paint</th><th>With PW</th><th>Status</th><th>Done</th><th>Client confirmed</th><th>Notes</th></tr></thead><tbody>
+  ${rows.map(t=>`<tr class="click" data-job="${t.jobId||''}">
+    <td><b>${esc(t.clientName)}</b></td><td>${esc(t.address)}</td><td>${esc(t.dateTime)}</td><td class="num">${esc(t.numTests)}</td><td>${esc(t.areas)}</td><td>${esc(t.whereText)}</td><td class="muted">${esc(t.paintType)}</td>
+    <td>${t.withPw?'Yes':''}</td><td>${esc(t.contactStatus)}</td>
+    <td><input type="checkbox" data-tflag="done" data-id="${t.id}" ${t.done?'checked':''}></td>
+    <td><input type="checkbox" data-tflag="clientConfirmed" data-id="${t.id}" ${t.clientConfirmed?'checked':''}></td>
+    <td class="muted">${esc(t.notes)}</td></tr>`).join('') || `<tr><td colspan="12" class="empty">No test patches for ${ui.season}. Add them from a job.</td></tr>`}
+  </tbody></table></div>`;
+  $('#main').querySelectorAll('[data-tflag]').forEach(cb=>{
+    cb.disabled = !writeOK();
+    cb.onclick = e=>e.stopPropagation();
+    cb.onchange = ()=>{ const t=S.testPatches.find(x=>x.id===+cb.dataset.id); t[cb.dataset.tflag]=cb.checked; put('testPatches',t,0); };
+  });
+}
+
+// ---------- percentages ----------
+function fig(season){ let f=S.seasonFigures.find(x=>x.season===season); if(!f){ f={season,producedRevenue:null,labourDollars:null,paintDollars:null}; S.seasonFigures.push(f);} return f; } // written only when a figure is typed
+function renderPct(){
+  const f = fig(ui.season);
+  const flagged = S.jobs.filter(j=>j.season===ui.season && j.quotingVarianceFlag);
+  const variance = flagged.reduce((s,j)=>s+num(j.quotingVarianceAmount),0);
+  const rev=num(f.producedRevenue), lab=num(f.labourDollars), paint=num(f.paintDollars);
+  const have = rev>0;
+  const raw = have? (lab+paint)/rev*100 : null;
+  const adj = have? (lab+paint-variance)/rev*100 : null;
+  $('#main').innerHTML = `<div class="pct">
+    <div class="box"><h3 class="section-title" style="margin-top:0">${ui.season} season figures</h3>
+      <div class="grid">
+        <label class="field full"><span>Produced revenue ($)</span><input type="number" step="0.01" data-fig="producedRevenue" value="${f.producedRevenue??''}"></label>
+        <label class="field"><span>Painter labour ($)</span><input type="number" step="0.01" data-fig="labourDollars" value="${f.labourDollars??''}"></label>
+        <label class="field"><span>Paint ($)</span><input type="number" step="0.01" data-fig="paintDollars" value="${f.paintDollars??''}"></label>
+      </div></div>
+    <div class="box"><span class="muted">Raw cost %</span><div class="big" id="rawPct">${have?raw.toFixed(2)+'%':'—'}</div>
+      <span class="muted">(labour + paint) ÷ produced revenue</span>
+      <hr style="border:none;border-top:1px solid var(--line);margin:12px 0">
+      <span class="muted">Adjusted cost %</span><div class="big" id="adjPct">${have?adj.toFixed(2)+'%':'—'}</div>
+      <span class="muted">(labour + paint − quoting variance ${money(variance)}) ÷ produced revenue</span>
+      <p class="hint">The bonus ladder is not built in. The first ladder (paying from a 43% threshold) has been revised. Check the current Production Manager proposal.</p></div>
+    <div class="box"><h3 class="section-title" style="margin-top:0">Quoting variance, ${ui.season}</h3>
+      <p class="hint">Dexter only, by closeout. Underquoted jobs only: minimum wage top-ups, extra pieces, rework from missed scope, and paint overruns from the same scope. Overquoted jobs stay in full.</p>
+      ${flagged.length?`<table><tbody>${flagged.map(j=>`<tr class="click" data-job="${j.id}"><td>${esc(j.clientName)}</td><td class="num">${money(num(j.quotingVarianceAmount))}</td><td class="muted">${esc(j.quotingVarianceNote)}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">No jobs flagged. Flag one from its job card.</p>'}
+    </div></div>`;
+  $('#main').querySelectorAll('[data-fig]').forEach(inp=>{ if(!me.isOwner){ inp.disabled=true; inp.title='Only the owner enters season figures.'; } });
+  $('#main').querySelectorAll('[data-fig]').forEach(inp=>inp.oninput=()=>{ f[inp.dataset.fig] = inp.value===''?null:parseFloat(inp.value); put('seasonFigures',f,800); clearTimeout(inp._t); inp._t=setTimeout(()=>{const a=document.activeElement?.dataset?.fig; renderPct(); if(a){const el=$(`[data-fig="${a}"]`); el.focus(); const v=el.value; el.value=''; el.value=v;}},600); });
+}
+
+// ---------- drawer (job editor) ----------
+function sel(name, opts, cur, blank=true){
+  const list = [...opts]; if(cur && !list.includes(cur)) list.push(cur);
+  return `<select data-f="${name}">${blank?`<option value="" ${!cur?'selected':''}>—</option>`:''}${list.map(o=>`<option ${o===cur?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+}
+function openJob(id){
+  const j = S.jobs.find(x=>x.id===id); if(!j) return;
+  ui.open = id;
+  $('#dTitle').textContent = j.clientName || 'New job';
+  const pos = S.paintOrders.filter(p=>p.jobId===id);
+  const tps = S.testPatches.filter(t=>t.jobId===id);
+  const iss = readyIssues(j);
+  $('#dBody').innerHTML = `<div id="focusbar"></div>
+  ${(()=>{ const st=jobSteps(j); return st.length?`<div class="nextbox"><b>Next steps</b>${stepsHTML(st,j)}</div>`:''; })()}
+  <fieldset><legend>Job</legend><div class="grid">
+    <label class="field full"><span>Client name (as in SIMON)</span><input type="text" data-f="clientName" value="${esc(j.clientName)}"></label>
+    <label class="field"><span>Stage</span>${sel('status',STAGES,j.status,false)}</label>
+    <label class="field"><span>Season</span><input type="number" data-f="season" value="${esc(j.season)}"></label>
+    <label class="field"><span>Timeline</span>${sel('timeline',TIMELINES,j.timeline)}</label>
+    <label class="field"><span>Category</span>${sel('category',CATEGORIES,j.category)}</label>
+    <div class="full hint" id="catHint">${esc(CAT_HINT[j.category]||'')}</div>
+    <label class="field"><span>Quoted hours</span><input type="number" step="0.25" data-f="hrs" value="${esc(j.hrs)}"></label>
+    <label class="field"><span>SIMON ref</span><input type="text" data-f="simonRef" value="${esc(j.simonRef)}"></label>
+    <div class="field full"><span>Job type</span><div style="display:flex;gap:12px;flex-wrap:wrap">${TYPES.map(t=>`<label class="chk"><input type="checkbox" data-type="${t}" ${types(j).includes(t)?'checked':''}> ${t}</label>`).join('')}</div></div>
+    <label class="field full"><span>Tentative start (note)</span><input type="text" data-f="startNote" value="${esc(j.startNote||'')}" placeholder="e.g. June 9, week of June 8, after the 22nd"></label>
+    <label class="field full"><span>Date notes from the client</span><input type="text" data-f="confirmedDates" value="${esc(j.confirmedDates)}" placeholder="e.g. cant do last week of july"></label>
+    <label class="field full"><span>Special conditions</span><textarea data-f="specialConditions" rows="3">${esc(j.specialConditions)}</textarea></label>
+  </div></fieldset>
+
+  <fieldset><legend>Prep</legend><div class="grid">
+    <label class="field"><span>Pressure washing</span>${sel('pwStatus',PW,j.pwStatus)}</label>
+    <label class="field"><span>PW hours</span><input type="text" data-f="pwHrs" value="${esc(j.pwHrs)}"></label>
+    <div class="full hint">Pressure washing happens 5 to 10 days before exterior painting, Monday to Friday preferred.</div>
+    <label class="field"><span>Test patch</span>${sel('tpStatus',TP,j.tpStatus)}</label>
+  </div>
+  <div class="checks" style="margin-top:10px">${FLAGS.slice(0,2).map(flagBox(j)).join('')}</div></fieldset>
+
+  <fieldset><legend>Paint</legend>
+  <div class="checks">${FLAGS.slice(2,4).map(flagBox(j)).join('')}</div>
+  <div id="poList">${pos.map(poForm).join('')}</div>
+  <button class="btn sm" id="addPo" style="margin-top:8px">+ Paint line</button></fieldset>
+
+  <fieldset><legend>Test patch appointments</legend>
+  <div id="tpList">${tps.map(tpForm).join('')}</div>
+  <button class="btn sm" id="addTp" style="margin-top:8px">+ Test patch</button></fieldset>
+
+  <fieldset><legend>Payment, payroll and schedule</legend>
+  <div class="checks">${FLAGS.slice(4).map(flagBox(j)).join('')}</div></fieldset>
+
+  ${(me.isOwner||me.canEdit||j.quotingVarianceFlag)?`<fieldset id="varSet" ${me.isOwner?'':'disabled'}><legend>Quoting variance (owner only, by closeout)</legend><div class="grid">
+    <label class="chk full"><input type="checkbox" data-f="quotingVarianceFlag" ${j.quotingVarianceFlag?'checked':''}> Job was underquoted</label>
+    <label class="field"><span>Variance ($)</span><input type="number" step="0.01" data-f="quotingVarianceAmount" value="${j.quotingVarianceAmount??''}"></label>
+    <label class="field full"><span>Note</span><input type="text" data-f="quotingVarianceNote" value="${esc(j.quotingVarianceNote)}"></label>
+  </div></fieldset>`:''}
+
+  <fieldset><legend>History</legend><div class="hist" id="hist"></div></fieldset>
+
+  <div style="margin-top:22px;display:flex;justify-content:space-between"><span class="hint">Job #${j.id}</span><button class="btn danger" id="delJob">Delete job</button></div>`;
+  wireDrawer(j);
+  if(!writeOK()){
+    $('#dBody').querySelectorAll('input,select,textarea').forEach(el=>el.disabled=true);
+    $('#dBody').querySelectorAll('#addPo,#addTp,#delJob,[data-delpo],[data-deltp],[data-usesugg]').forEach(el=>el.style.display='none');
+  }
+  renderHistory(j.id);
+  const fresh = !$('#drawer').classList.contains('on') || $('#drawer').dataset.job!==String(id);
+  $('#drawer').dataset.job = String(id);
+  showFocus(fresh);
+  $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); $('#drawer').setAttribute('aria-hidden','false');
+}
+function flagBox(j){ return ([k,l])=>`<label class="chk"><input type="checkbox" data-f="${k}" ${j[k]?'checked':''}> ${l}</label>` }
+function poForm(p){
+  return `<div class="sub" data-po="${p.id}">
+    <div class="row"><b>${esc(p.colorName||'New paint line')}</b>${colourPicked(p)?'':'<span class="chip bad">Colour not picked</span>'}<span class="spacer"></span><button class="btn sm danger" data-delpo="${p.id}">Remove</button></div>
+    <div class="grid">
+      <label class="field"><span>Product</span><input type="text" data-p="product" value="${esc(p.product)}"></label>
+      <label class="field"><span>Finish</span><input type="text" data-p="gloss" value="${esc(p.gloss)}"></label>
+      <label class="field"><span>Colour name</span><input type="text" data-p="colorName" value="${esc(p.colorName)}"></label>
+      <label class="field"><span>Colour #</span><input type="text" data-p="colorNum" value="${esc(p.colorNum)}"></label>
+      <label class="field full"><span>Details</span><input type="text" data-p="details" value="${esc(p.details)}"></label>
+      <label class="field"><span>SIMON gal (as listed)</span><input type="text" data-p="simonGal" value="${esc(p.simonGal)}"></label>
+      <label class="field"><span>TP gal</span><input type="text" data-p="tpGal" value="${esc(p.tpGal)}"></label>
+      <label class="field"><span>Project gal to order</span><input type="text" data-p="projectGal" value="${esc(p.projectGal)}"></label>
+      <div class="field"><span>Suggested project gal</span><div style="padding:6px 0"><b data-sugg>${esc(suggestedProjectGal(p.simonGal))}</b> <button class="btn sm" data-usesugg>Use</button></div></div>
+      <label class="chk full"><input type="checkbox" data-pick="${p.id}" ${colourPicked(p)?'checked':''}> Colour picked</label>
+      <label class="chk"><input type="checkbox" data-p="orderedForTp" ${p.orderedForTp?'checked':''}> Ordered for test patch</label>
+      <label class="field"><span>TP order date</span><input type="text" data-p="tpOrderDate" value="${esc(p.tpOrderDate)}"></label>
+      <label class="chk"><input type="checkbox" data-p="orderedForProject" ${p.orderedForProject?'checked':''}> Ordered for project</label>
+    </div></div>`;
+}
+function tpForm(t){
+  return `<div class="sub" data-tp="${t.id}">
+    <div class="row"><b>${esc(t.dateTime||'Date TBD')}</b><button class="btn sm danger" data-deltp="${t.id}">Remove</button></div>
+    <div class="grid">
+      <label class="field full"><span>Address</span><input type="text" data-t="address" value="${esc(t.address)}"></label>
+      <label class="field"><span>Date / time</span><input type="text" data-t="dateTime" value="${esc(t.dateTime)}"></label>
+      <label class="field"><span>Number of tests</span><input type="text" data-t="numTests" value="${esc(t.numTests)}"></label>
+      <label class="field"><span>Areas</span><input type="text" data-t="areas" value="${esc(t.areas)}"></label>
+      <label class="field"><span>Where</span><input type="text" data-t="whereText" value="${esc(t.whereText)}"></label>
+      <label class="field full"><span>Paint</span><input type="text" data-t="paintType" value="${esc(t.paintType)}"></label>
+      <label class="field"><span>Status</span>${sel('contactStatus',TP_CONTACT,t.contactStatus).replace('data-f=','data-t=')}</label>
+      <label class="chk"><input type="checkbox" data-t="withPw" ${t.withPw?'checked':''}> With pressure wash visit</label>
+      <label class="chk"><input type="checkbox" data-t="done" ${t.done?'checked':''}> Done</label>
+      <label class="chk"><input type="checkbox" data-t="clientConfirmed" ${t.clientConfirmed?'checked':''}> Client confirmed colour</label>
+      <label class="field full"><span>Notes</span><textarea data-t="notes" rows="2">${esc(t.notes)}</textarea></label>
+    </div></div>`;
+}
+let mainT;
+function soon(){ clearTimeout(mainT); mainT = setTimeout(()=>{renderHeader(); renderMain(); if(ui.focus && ui.open===ui.focus.jobId) showFocus(false);},250); }
+function wireDrawer(j){
+  const body = $('#dBody');
+  body.querySelectorAll('[data-f]').forEach(el=>{
+    const k = el.dataset.f;
+    const ev = el.type==='checkbox'||el.tagName==='SELECT' ? 'change' : 'input';
+    el.addEventListener(ev, ()=>{
+      let v = el.type==='checkbox'? el.checked : el.value;
+      if(k==='hrs') v = v===''?0:parseFloat(v);
+      if(k==='season'){ v = parseInt(v); if(!v) return; }
+      if(k==='quotingVarianceAmount') v = v===''?null:parseFloat(v);
+      if(k==='status'){ setStatus(j,v); } else j[k]=v;
+      if(VAR_FIELDS.includes(k)){ putVariance(j); soon(); return; }
+      if(k==='clientName'){ $('#dTitle').textContent=v; S.paintOrders.filter(p=>p.jobId===j.id).forEach(p=>p.client=v); S.testPatches.filter(t=>t.jobId===j.id).forEach(t=>t.clientName=v); }
+      if(k==='category') $('#catHint').textContent = CAT_HINT[v]||'';
+      if(k==='clientName'){ S.paintOrders.filter(p=>p.jobId===j.id).forEach(p=>put('paintOrders',p,1500)); S.testPatches.filter(t=>t.jobId===j.id).forEach(t=>put('testPatches',t,1500)); }
+      if(k==='season'){ S.paintOrders.filter(p=>p.jobId===j.id).forEach(p=>{p.season=v; put('paintOrders',p);}); S.testPatches.filter(t=>t.jobId===j.id).forEach(t=>{t.season=v; put('testPatches',t);}); }
+      put('jobs', j); soon();
+    });
+  });
+  body.querySelectorAll('[data-type]').forEach(el=>el.addEventListener('change',()=>{
+    const cur = types(j).filter(t=>t!==el.dataset.type); if(el.checked) cur.push(el.dataset.type);
+    j.jobType = TYPES.filter(t=>cur.includes(t)).concat(cur.filter(t=>!TYPES.includes(t))).join(', ');
+    put('jobs', j); soon();
+  }));
+  body.querySelectorAll('[data-po]').forEach(box=>{
+    const p = S.paintOrders.find(x=>x.id===+box.dataset.po);
+    box.querySelectorAll('[data-p]').forEach(el=>{
+      el.addEventListener(el.type==='checkbox'?'change':'input',()=>{
+        p[el.dataset.p] = el.type==='checkbox'? el.checked : el.value;
+        if(el.dataset.p==='simonGal') box.querySelector('[data-sugg]').textContent = suggestedProjectGal(el.value);
+        if(el.dataset.p==='colorName') box.querySelector('.row b').textContent = el.value||'New paint line';
+        put('paintOrders', p); soon();
+      });
+    });
+    box.querySelector('[data-pick]').onchange = e=>{ p.colorPicked = e.target.checked; put('paintOrders', p, 0); const chip=box.querySelector('.row .chip'); if(e.target.checked){ chip?.remove(); } else if(!chip){ const c=document.createElement('span'); c.className='chip bad'; c.textContent='Colour not picked'; box.querySelector('.row b').after(c); } soon(); };
+    box.querySelector('[data-p="colorName"]').addEventListener('input',()=>{ if(p.colorPicked===undefined || p.colorPicked===false && String(p.colorName).trim()){ const pk=box.querySelector('[data-pick]'); pk.checked = colourPicked(p); const chip=box.querySelector('.row .chip'); if(pk.checked) chip?.remove(); } });
+    box.querySelector('[data-usesugg]').onclick = async ()=>{
+      const s = suggestedProjectGal(p.simonGal); if(s==='') return toast('Enter a SIMON gallon figure first.');
+      if(String(p.projectGal??'').trim()!=='' && !(await ask(`Replace the project figure "${p.projectGal}" with the suggested ${s}?`,{ok:'Replace'}))) return;
+      p.projectGal = String(s); box.querySelector('[data-p="projectGal"]').value = p.projectGal; put('paintOrders', p, 0); soon();
+    };
+    box.querySelector('[data-delpo]').onclick = async ()=>{ if(!(await ask('Remove this paint line?',{ok:'Remove',danger:true}))) return; S.paintOrders = S.paintOrders.filter(x=>x!==p); del('paintOrders',p); box.remove(); soon(); };
+  });
+  body.querySelectorAll('[data-tp]').forEach(box=>{
+    const t = S.testPatches.find(x=>x.id===+box.dataset.tp);
+    box.querySelectorAll('[data-t]').forEach(el=>{
+      el.addEventListener(el.type==='checkbox'||el.tagName==='SELECT'?'change':'input',()=>{
+        t[el.dataset.t] = el.type==='checkbox'? el.checked : el.value;
+        if(el.dataset.t==='dateTime') box.querySelector('.row b').textContent = el.value||'Date TBD';
+        put('testPatches', t); soon();
+      });
+    });
+    box.querySelector('[data-deltp]').onclick = async ()=>{ if(!(await ask('Remove this test patch appointment?',{ok:'Remove',danger:true}))) return; S.testPatches = S.testPatches.filter(x=>x!==t); del('testPatches',t); box.remove(); soon(); };
+  });
+  $('#addPo').onclick = ()=>{
+    const p = {id:nextId(S.paintOrders), jobId:j.id, client:j.clientName, season:j.season, product:'', gloss:'', colorName:'', colorNum:'', details:'', simonGal:'', tpGal:'1', projectGal:'', orderedForTp:false, orderedForProject:false, tpOrderDate:'', sortOrder:nextId(S.paintOrders)};
+    S.paintOrders.push(p); put('paintOrders', p, 0); openJob(j.id); soon();
+  };
+  $('#addTp').onclick = ()=>{
+    const t = {id:nextId(S.testPatches), jobId:j.id, clientName:j.clientName, season:j.season, address:'', dateTime:'', numTests:'1', areas:types(j).join(', '), whereText:'', paintType:'', withPw:false, notes:'', done:false, clientConfirmed:false, contactStatus:'1. TP Required', sortOrder:nextId(S.testPatches)};
+    S.testPatches.push(t); put('testPatches', t, 0); openJob(j.id); soon();
+  };
+  $('#delJob').onclick = async ()=>{
+    if(!(await ask(`Delete ${j.clientName||'this job'} and its paint lines and test patches? Download a backup first if unsure.`,{ok:'Delete job',danger:true}))) return;
+    S.paintOrders.filter(p=>p.jobId===j.id).forEach(p=>del('paintOrders',p));
+    S.testPatches.filter(t=>t.jobId===j.id).forEach(t=>del('testPatches',t));
+    del('jobs', j);
+    const v = S.variance.find(x=>x.jobId===j.id); if(v){ del('variance', v); S.variance = S.variance.filter(x=>x!==v); }
+    const h = S.history.find(x=>x.jobId===j.id); if(h){ del('history', h); S.history = S.history.filter(x=>x!==h); }
+    S.jobs = S.jobs.filter(x=>x!==j);
+    S.paintOrders = S.paintOrders.filter(p=>p.jobId!==j.id);
+    S.testPatches = S.testPatches.filter(t=>t.jobId!==j.id);
+    closeDrawer(); renderAll(); toast('Job deleted.');
+  };
+}
+async function renderHistory(jobId){
+  const box = $('#hist'); if(!box || ui.open!==jobId) return;
+  const h = S.history.find(x=>x.jobId===jobId);
+  const entries = (h && h.entries ? [...h.entries] : []).reverse().slice(0,60);
+  if(!entries.length){ box.innerHTML = '<span class="muted">No changes recorded yet. Changes made in this app from now on are listed here.</span>'; return; }
+  const ids = [...new Set(entries.map(e=>e.by).filter(Boolean))];
+  let ps = {};
+  if(userApi && ids.length){ try{ ps = await userApi.profiles(ids); }catch(e){} }
+  if(ui.open!==jobId) return;
+  box.textContent = '';
+  for(const e of entries){
+    const row = document.createElement('div');
+    const when = document.createElement('div'); when.className='when';
+    when.textContent = new Date(e.at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) + ' · ' + ((e.by && ps[e.by] && ps[e.by].name) || (e.by && e.by===me.id ? (me.name||'You') : 'Someone')) + ' · ' + (e.what||'');
+    row.appendChild(when);
+    for(const c of (e.changes||[])){
+      const line = document.createElement('div'); line.style.margin='0';
+      line.textContent = c.length===1 ? (c[0]==='created'?'Added':'Removed') : `${c[0]}: ${c[1]} → ${c[2]}`;
+      row.appendChild(line);
+    }
+    box.appendChild(row);
+  }
+}
+function teamPanel(){
+  const m = document.createElement('div'); m.className='modal';
+  m.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" style="max-width:560px">
+    <h3 style="margin:0 0 6px">Access and sharing</h3>
+    <p id="youAre"></p>
+    <p class="hint" style="margin:0">People sign in with their own Claude account. The owner adds them and sets their access from the <b>Share</b> button at the top of this page on claude.ai, and can change or remove it there at any time.</p>
+    <table class="roles"><tbody>
+      <tr><td><b>Owner</b></td><td>Everything, and the only one who can enter season figures and flag quoting variance.</td></tr>
+      <tr><td><b>Editor</b></td><td>The Production Manager. Sees and edits all jobs, paint lines and test patches, and sees the Percentages tab and any quoting variance. Can also change this page itself.</td></tr>
+      <tr><td><b>Anyone else</b></td><td>Sees no board data, even if they are shared in as a Viewer, Commenter or Contributor, or open a public link.</td></tr>
+    </tbody></table>
+    <p class="hint">To give your Production Manager access, invite them by email as an <b>Editor</b>. To remove them, take them off in the Share menu.</p>
+    <div class="acts"><button class="btn primary" data-a="1">Close</button></div></div>`;
+  m.querySelector('#youAre').textContent = 'You are signed in as ' + (me.name||'you') + (roleLabel()? ' (' + roleLabel() + ').' : '.');
+  const done=()=>{ m.remove(); document.removeEventListener('keydown',key,true); };
+  const key=e=>{ if(e.key==='Escape'){ e.stopPropagation(); done(); } };
+  m.addEventListener('click',e=>{ if(e.target===m || e.target.closest('[data-a]')) done(); });
+  document.addEventListener('keydown',key,true);
+  document.body.appendChild(m); m.querySelector('[data-a]').focus();
+}
+function closeDrawer(){ if(ui.focus && ui.focus.done) ui.focus=null; ui.open=null; $('#drawer').dataset.job=''; $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on'); $('#drawer').setAttribute('aria-hidden','true'); }
+
+// ---------- shopping list: paint still to buy, by the date it is needed ----------
+ui.shop = 'tp'; const shopSel = new Set();
+function tpDateFor(j){
+  // earliest dated test patch appointment for the job; free text like "May 23"
+  const ds = S.testPatches.filter(t=>t.jobId===j.id).map(t=>t.dateTime).filter(d=>d && !/^tbd$/i.test(d.trim()));
+  let best=null;
+  for(const d of ds){ const t = Date.parse(d+' '+j.season); const v = isFinite(t)? t : Date.parse(d); if(isFinite(v) && (!best || v<best.t)) best={t:v, text:d}; else if(!best) best={t:null, text:d}; }
+  return best;
+}
+function shopLines(){
+  const mode = ui.shop;
+  const out = [];
+  for(const p of S.paintOrders){
+    const j = S.jobs.find(x=>x.id===p.jobId);
+    if(!j || j.season!==ui.season || stageIndex(j.status)>=6) continue;
+    if(!colourPicked(p)) continue; // can't buy a colour that hasn't been chosen
+    if(mode==='tp'){
+      if(p.orderedForTp || !(num(p.tpGal)>0) || j.tpStatus==='4. TP Approved') continue;
+      const d = tpDateFor(j);
+      out.push({p, j, qty:p.tpGal, need:d?d.t:null, needText:d?('Test patch '+d.text):'No test patch date yet', why:'test patch'});
+    } else {
+      if(p.orderedForProject) continue;
+      const q = String(p.projectGal??'').trim()!=='' ? p.projectGal : String(suggestedProjectGal(p.simonGal));
+      if(!(num(q)>0)) continue;
+      const ready = j.tpStatus==='4. TP Approved';
+      out.push({p, j, qty:q, suggested:String(p.projectGal??'').trim()==='', need:null, needText: ready ? 'Colour confirmed: order now' : 'Waiting on colour confirmation', why:'project', ready});
+    }
+  }
+  const tl = j=>{ const i=TIMELINES.indexOf(j.timeline); return i<0?99:i; };
+  out.sort((a,b)=> (mode==='project' ? (b.ready-a.ready) : 0) || ((a.need??9e15)-(b.need??9e15)) || tl(a.j)-tl(b.j) || String(a.j.clientName).localeCompare(b.j.clientName));
+  return out;
+}
+function orderedLog(){
+  return S.paintOrders.filter(p=>{ const j=S.jobs.find(x=>x.id===p.jobId); return j && j.season===ui.season && (ui.shop==='tp'? p.orderedForTp : p.orderedForProject); });
+}
+function tpCards(){
+  const cards = [];
+  for(const j of S.jobs.filter(x=>x.season===ui.season && stageIndex(x.status)<6)){
+    const tps = S.testPatches.filter(t=>t.jobId===j.id).sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0));
+    const approved = j.tpStatus==='4. TP Approved';
+    const needs = !approved && (['1. TP Required','2. TP Scheduled','3. TP Completed'].includes(j.tpStatus) || (!j.tpStatus && stageIndex(j.status)<=2));
+    if(!tps.length){ if(needs) cards.push({j, t:null, group:'Not booked yet', first:true, done:false}); continue; }
+    tps.forEach((t,i)=>{
+      const d = String(t.dateTime||'').trim(), dated = d && !/^tbd$/i.test(d);
+      const ts = dated ? Date.parse(d.replace(/(\d)(st|nd|rd|th)\b/,'$1')+' '+j.season) : NaN;
+      const done = approved || (t.done && t.clientConfirmed);
+      cards.push({j, t, first:i===0, done, group: done ? 'Done' : dated ? d : 'No date yet', ts: isFinite(ts)? ts : null});
+    });
+  }
+  return cards;
+}
+function tpCardsHTML(cards, lines){
+  const toBuy = new Set(lines.map(l=>l.p.id)), w = writeOK();
+  const rank = c => c.group==='Done' ? 4e15 : c.group==='Not booked yet' ? 3e15 : c.group==='No date yet' ? 2e15 : (c.ts ?? 1e15);
+  const groups = [];
+  [...cards].sort((a,b)=>rank(a)-rank(b) || String(a.j.clientName).localeCompare(b.j.clientName)).forEach(c=>{
+    const g = groups.find(x=>x.name===c.group); if(g) g.items.push(c); else groups.push({name:c.group, items:[c]});
+  });
+  const paintRows = c => {
+    if(!c.first) return '';
+    const ps = S.paintOrders.filter(p=>p.jobId===c.j.id && (num(p.tpGal)>0 || p.orderedForTp));
+    if(!ps.length) return `<div class="hint" style="margin-top:6px">No test patch paint listed. Add paint lines from SIMON's Math page.</div>`;
+    return `<ul class="steps">${ps.map(p=>{
+      const buy = toBuy.has(p.id);
+      const status = p.orderedForTp ? `<span class="chip ok">Ordered${p.tpOrderDate && p.tpOrderDate!=='-'?' '+esc(p.tpOrderDate):''}</span>` : !colourPicked(p) ? '<span class="chip bad">Colour not picked</span>' : buy ? '<span class="chip warn">To buy</span>' : '';
+      return `<li><div class="t">${w&&buy?`<input type="checkbox" data-shop="${p.id}" ${shopSel.has(p.id)?'checked':''} aria-label="Select to mark ordered"> `:''}<b>${esc(p.tpGal||'1')} gal</b> ${esc([p.product,p.gloss].filter(Boolean).join(' '))}${p.colorName||p.colorNum?' · '+esc([p.colorName,p.colorNum].filter(Boolean).join(' ')):''}${p.details?`<small>${esc(p.details)}</small>`:''}</div>${status}</li>`;
+    }).join('')}</ul>`;
+  };
+  const card = c => {
+    const j = c.j, t = c.t;
+    const meta = t ? [t.address, t.numTests?`${t.numTests} test${String(t.numTests)==='1'?'':'s'}`:'', t.areas, t.whereText?'on '+t.whereText:'', t.paintType, t.withPw?'with pressure wash visit':''].filter(Boolean).join(' · ') : '';
+    return `<div class="tj"><div class="bar" style="background:${TL_COLOR[j.timeline]||'#90a4ae'}"></div><div class="in">
+      <div class="tj-head" data-job="${j.id}"><b>${esc(j.clientName)}</b><span>${t?esc(String(t.dateTime||'').trim()||'No date yet')+' · ':''}${esc(short(j.status))} · ${esc(short(j.timeline)||'no timeline')}${j.startNote?' · Start: '+esc(j.startNote):''}</span></div>
+      ${meta?`<div class="meta" style="margin-top:3px">${esc(meta)}</div>`:''}
+      ${t&&t.notes?`<div class="hint" style="margin-top:3px">${esc(t.notes)}</div>`:''}
+      <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;align-items:center">
+        ${t?`<label class="chk"><input type="checkbox" data-tpdone="${t.id}" ${t.done?'checked':''}> Test patch done</label>
+             <label class="chk"><input type="checkbox" data-tpconf="${t.id}" ${t.clientConfirmed||j.tpStatus==='4. TP Approved'?'checked':''}> Client confirmed colour</label>`
+           : (w?`<button class="btn sm primary" data-book="${j.id}">Book appointment</button>`:'<span class="muted">Not booked yet</span>')}
+      </div>
+      ${paintRows(c)}</div></div>`;
+  };
+  if(!groups.length) return '<div class="empty">No test patches needed right now.</div>';
+  return groups.map(g=>{
+    const head = `<h3 class="shop-date" style="display:inline-block">${esc(g.name)} <span>${g.items.length} ${g.name==='Not booked yet'?'job':'appointment'}${g.items.length>1?'s':''}</span></h3>`;
+    return g.name==='Done' ? `<details class="fold"><summary>${head}</summary>${g.items.map(card).join('')}</details>` : head + g.items.map(card).join('');
+  }).join('');
+}
+function renderShop(){
+  const lines = shopLines();
+  for(const id of [...shopSel]) if(!lines.some(l=>l.p.id===id)) shopSel.delete(id);
+  const gal = lines.reduce((s,l)=>s+num(l.qty),0);
+  const groups = [];
+  for(const l of lines){ const g = groups.find(x=>x.text===l.needText); if(g) g.items.push(l); else groups.push({text:l.needText, items:[l]}); }
+  const w = writeOK();
+  const row = l => `<tr data-job="${l.j.id}" class="click">
+      ${w?`<td><input type="checkbox" data-shop="${l.p.id}" ${shopSel.has(l.p.id)?'checked':''} aria-label="Select"></td>`:''}
+      <td><b>${esc(l.j.clientName)}</b><div class="muted">${esc(short(l.j.status))} · ${esc(short(l.j.timeline)||'no timeline')}</div></td>
+      <td>${esc(l.p.product)}</td><td>${esc(l.p.gloss)}</td><td>${esc(l.p.colorName)} <span class="muted">${esc(l.p.colorNum)}</span></td>
+      <td class="num"><b>${esc(l.qty)}</b> gal${l.suggested?' <span class="chip">suggested</span>':''}</td>
+      <td class="muted">${esc(l.p.details)}</td></tr>`;
+  const head = `<tr>${w?'<th></th>':''}<th>Job</th><th>Product</th><th>Finish</th><th>Colour</th><th class="num">Qty</th><th>Details</th></tr>`;
+  const done = orderedLog();
+  const cards = ui.shop==='tp' ? tpCards() : [];
+  $('#main').innerHTML = `<div class="shop-head">
+      <div class="seg2"><button data-shopmode="tp" class="${ui.shop==='tp'?'on':''}">Test patches</button><button data-shopmode="project" class="${ui.shop==='project'?'on':''}">Project paint</button></div>
+      <span class="muted">${ui.shop==='tp' ? `${cards.filter(c=>c.t&&!c.done).length} appointment${cards.filter(c=>c.t&&!c.done).length===1?'':'s'} · ${cards.filter(c=>!c.t).length} not booked · ` : ''}${lines.length} paint line${lines.length===1?'':'s'} · ${fmtH(gal)} gal to buy · ${ui.season}</span>
+      <span class="spacer"></span>
+      ${w?`<button class="btn" id="shopAll">${shopSel.size===lines.length&&lines.length?'Clear selection':'Select all'}</button><button class="btn primary" id="shopMark" ${shopSel.size?'':'disabled'}>Mark ${shopSel.size||''} ordered</button>`:''}
+      <button class="btn" id="shopCopy">Copy list for the store</button>
+      <button class="btn" id="shopCsv">Download CSV</button>
+    </div>
+    <p class="hint">${ui.shop==='tp' ? 'Each test patch appointment, soonest first, with the paint it needs. Tick paint lines and Mark ordered, or copy everything still to buy for the store. When the client confirms the colour, tick Client confirmed: the job moves on and its project paint shows under Project paint.' : 'Project paint still to order. Quantities are the project figure on the paint line, or the suggestion (30% of SIMON gallons less the test patch gallon) where none is entered. Order once the client confirms the colour, and have it on site before the crew starts.'}</p>
+    ${ui.shop==='tp' ? tpCardsHTML(cards, lines) : groups.length ? groups.map(g=>`<h3 class="shop-date">${esc(g.text)} <span>${g.items.length} line${g.items.length>1?'s':''} · ${fmtH(g.items.reduce((s,l)=>s+num(l.qty),0))} gal</span></h3>
+      <div class="tablewrap"><table><thead>${head}</thead><tbody>${g.items.map(row).join('')}</tbody></table></div>`).join('') : '<div class="empty">Nothing left to buy here.</div>'}
+    ${done.length && ui.shop==='project'?`<details class="fold" style="margin-top:18px"><summary><h3 class="todo-sec" style="display:inline-flex">Already ordered <span>${done.length} line${done.length>1?'s':''}</span></h3></summary>
+      <div class="tablewrap"><table><thead><tr><th>Job</th><th>Product</th><th>Colour</th><th class="num">Qty</th>${ui.shop==='tp'?'<th>Ordered</th>':''}</tr></thead><tbody>
+      ${done.map(p=>`<tr data-job="${p.jobId}" class="click"><td>${esc(p.client||jobName(p.jobId))}</td><td>${esc(p.product)} ${esc(p.gloss)}</td><td>${esc(p.colorName)} <span class="muted">${esc(p.colorNum)}</span></td><td class="num">${esc(ui.shop==='tp'?p.tpGal:p.projectGal)}</td>${ui.shop==='tp'?`<td>${esc(p.tpOrderDate||'')}</td>`:''}</tr>`).join('')}
+      </tbody></table></div></details>`:''}`;
+  $('#main').querySelectorAll('[data-shopmode]').forEach(b=>b.onclick=()=>{ ui.shop=b.dataset.shopmode; shopSel.clear(); renderShop(); });
+  $('#main').querySelectorAll('[data-tpdone],[data-tpconf]').forEach(cb=>{
+    cb.disabled = !writeOK();
+    cb.onclick = e=>e.stopPropagation();
+    cb.onchange = ()=>{
+      const t = S.testPatches.find(x=>x.id===+(cb.dataset.tpdone||cb.dataset.tpconf)); if(!t) return;
+      const j = S.jobs.find(x=>x.id===t.jobId);
+      const lower = st => TP.indexOf(j?.tpStatus) < TP.indexOf(st);
+      if(cb.dataset.tpdone){
+        if(cb.checked) applyChanges([['testPatches',t,{done:true}]].concat(j && lower('3. TP Completed')?[['jobs',j,{tpStatus:'3. TP Completed'}]]:[]),'Test patch marked done.');
+        else applyChanges([['testPatches',t,{done:false}]],'Test patch marked not done.');
+      } else {
+        if(cb.checked) applyChanges([['testPatches',t,{clientConfirmed:true, done:true, contactStatus:'4. TP Approved'}]].concat(j?[['jobs',j,{tpStatus:'4. TP Approved'}]]:[]),'Colour confirmed. Its project paint now shows under Project paint.');
+        else applyChanges([['testPatches',t,{clientConfirmed:false}]],'Client confirmation removed.');
+      }
+    };
+  });
+  $('#main').querySelectorAll('[data-book]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); openJob(+b.dataset.book); $('#addTp')?.click(); });
+  $('#main').querySelectorAll('[data-shop]').forEach(cb=>{ cb.onclick=e=>e.stopPropagation(); cb.onchange=()=>{ const id=+cb.dataset.shop; cb.checked?shopSel.add(id):shopSel.delete(id); renderShop(); }; });
+  if($('#shopAll')) $('#shopAll').onclick=()=>{ if(shopSel.size===lines.length) shopSel.clear(); else lines.forEach(l=>shopSel.add(l.p.id)); renderShop(); };
+  if($('#shopMark')) $('#shopMark').onclick=()=>{
+    const pick = lines.filter(l=>shopSel.has(l.p.id)); if(!pick.length) return;
+    const field = ui.shop==='tp' ? 'orderedForTp' : 'orderedForProject';
+    const changes = pick.map(l=>['paintOrders', l.p, ui.shop==='tp' ? {orderedForTp:true, tpOrderDate:shortDate()} : {orderedForProject:true}]);
+    // tick the job's paint flag when all of its lines are now ordered
+    for(const j of new Set(pick.map(l=>l.j))){
+      const rest = S.paintOrders.filter(p=>p.jobId===j.id && !p[field] && !pick.some(l=>l.p===p) && (ui.shop==='project' || num(p.tpGal)>0));
+      if(!rest.length) changes.push(['jobs', j, ui.shop==='tp'?{flagTpPaintOrdered:true}:{flagProjectPaintOrdered:true}]);
+    }
+    shopSel.clear();
+    applyChanges(changes, `${pick.length} paint line${pick.length>1?'s':''} marked ordered.`);
+  };
+  const pickOrAll = ()=>{ const sel = lines.filter(l=>shopSel.has(l.p.id)); return sel.length? sel : lines; };
+  $('#shopCopy').onclick=async()=>{
+    const ls = pickOrAll();
+    const byNeed = [];
+    for(const l of ls){ const g=byNeed.find(x=>x.t===l.needText); if(g) g.i.push(l); else byNeed.push({t:l.needText,i:[l]}); }
+    const txt = `${ui.shop==='tp'?'Test patch':'Project'} paint order, ${shortDate()}\n` + byNeed.map(g=>`\n${g.t}\n`+g.i.map(l=>`- ${l.qty} gal ${[l.p.product,l.p.gloss].filter(Boolean).join(' ')}: ${l.p.colorName||''}${l.p.colorNum?' '+l.p.colorNum:''} (${l.j.clientName})${l.p.details?' - '+l.p.details:''}`).join('\n')).join('\n');
+    try{ await navigator.clipboard.writeText(txt); toast(`Copied ${ls.length} line${ls.length>1?'s':''}. Paste into a text or email to the store.`); }catch(e){ toast('Copying was blocked in this view.'); }
+  };
+  $('#shopCsv').onclick=async()=>{
+    const ls = pickOrAll();
+    const q = v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+    const csv = ['Needed,Client,Stage,Timeline,Product,Finish,Colour,Colour #,Gallons,Details'].concat(ls.map(l=>[l.needText,l.j.clientName,short(l.j.status),short(l.j.timeline),l.p.product,l.p.gloss,l.p.colorName,l.p.colorNum,l.qty,l.p.details].map(q).join(','))).join('\n');
+    const dl = await claude.use('downloads').catch(()=>null);
+    if(!dl) return toast('Downloads are not available in this view. Use Copy instead.');
+    try{ await dl.save({filename:`${ui.shop==='tp'?'test-patch':'project'}-paint-${today()}.csv`, data:csv}); }catch(e){ toast('Download not saved.'); }
+  };
+}
+
+// ---------- Ask Claude: questions about the board and client messages ----------
+let sample = null, askTurns = [], askCtl = null;
+const ASK_PRESETS = [
+  'What should I focus on this week?',
+  'Which jobs are at risk of not being ready in time, and why?',
+  'Which Rain Day List jobs are ready to go if it rains tomorrow?',
+  'Which jobs start in the next two weeks, and what is left to do on each?',
+  'Which clients still need to pick colours, and for what?',
+  'Draft a text to a client to book their test patch.',
+  'Draft a message asking a client to confirm their colour after the test patch.',
+  'Summarize the season: hours left by stage and the biggest bottlenecks.',
+];
+function boardContext(){
+  const jobs = S.jobs.filter(j=>j.season===ui.season);
+  const lines = jobs.filter(j=>stageIndex(j.status)<7).map(j=>{
+    const tps = S.testPatches.filter(t=>t.jobId===j.id).map(t=>`${t.dateTime||'no date'}${t.done?' done':''}${t.clientConfirmed?' confirmed':''}`).join('; ');
+    const pos = S.paintOrders.filter(p=>p.jobId===j.id).map(p=>`${colourPicked(p)?'':'[COLOUR NOT PICKED] '}${p.product} ${p.gloss} ${p.colorName} (SIMON ${p.simonGal} gal, project ${p.projectGal||'?'}${p.orderedForTp?', TP ordered':''}${p.orderedForProject?', project ordered':''})`).join('; ');
+    const steps = jobSteps(j).slice(0,4).map(x=>x.text).join('; ');
+    return `- ${j.clientName} | ${j.status} | ${j.timeline||'no timeline'} | ${j.category||'no category'} | ${j.hrs} h | ${j.jobType} | PW: ${j.pwStatus||'?'} ${j.pwHrs?'('+j.pwHrs+' h)':''} | TP: ${j.tpStatus||'?'}${tps?' ['+tps+']':''} | tentative start: ${j.startNote||'-'} | date notes: ${j.confirmedDates||'-'} | conditions: ${(j.specialConditions||'').slice(0,160)} | checks: hazard ${j.flagHazardAnalysis?'y':'n'}, flyers ${j.flagNextDoorFlyers?'y':'n'}, in SIMON schedule ${j.inSchedule?'y':'n'}, final payment ${j.flagFinalPayment?'y':'n'}, payroll ${j.flagPayrollHours?'y':'n'}${pos?' | paint: '+pos:''}${steps?' | next steps: '+steps:''}`;
+  });
+  return lines.join('\n').slice(0, 90000);
+}
+const ASK_RULES = () => `You help the owner and Production Manager of a student-run house painting business (Student Works Painting, Yorkton, Saskatchewan) run their Production Planning board. Today is ${new Date().toDateString()}. The season shown is ${ui.season}.
+
+How the business works:
+- Pipeline stages: 1. New, 2. Choosing Colors, 3. Test Patch, 4. Pressure Wash, 5. Ready, 6. Payroll, 7. Completed, 8. Closed.
+- Timelines say when the client wants the job (ASAP, May Start, Sooner The Better, ... Aug End, Anytime). Scheduling picks jobs by timeline.
+- Categories: Locked Dates (exact start, keep few), Rain Day List (1-2 day interiors, client takes a 7 am same-day call on rain days, so prep and test patch must be done ASAP), Flexible Range (start can shift 2 days earlier or 3 later with 24 h notice; must be Ready before the range opens), Monday Start (big jobs started Monday to finish by week end or payroll cutoff).
+- The Production Manager owns readiness once a job is scheduled: test patch done and colour confirmed, pressure washing 5 to 10 days before exterior painting (Monday to Friday preferred), paint ordered and on site before the crew starts. Client delays while choosing colours do not count against production.
+- Crew scheduling itself happens in SIMON (the CRM) by payroll period in hours per day; this board tracks status, prep and paint. 1 quoted hour = 1 "piece" of painter pay.
+- Project paint suggestion: 30% of the SIMON gallons less the 1 test patch gallon.
+
+Rules for your answers: use only the board data below; if something is not in it, say so. Be brief and practical: short lists, client names, what to do next. For client messages, write a short, friendly, plain text message signed "Student Works Painting" with blanks like [date] for anything unknown; never invent dates, prices or facts.
+
+Board data (open jobs, ${ui.season}; one line per job):
+${boardContext()}`;
+function askOpen(){ $('#ask').classList.add('on'); $('#ask').setAttribute('aria-hidden','false'); renderAsk(); setTimeout(()=>$('#askBox').focus(),200); }
+function askClose(){ $('#ask').classList.remove('on'); $('#ask').setAttribute('aria-hidden','true'); askCtl?.abort(); }
+function renderAsk(){
+  const log = $('#askLog'); log.textContent='';
+  if(!askTurns.length){
+    const intro = document.createElement('p'); intro.className='hint';
+    intro.textContent = 'Claude reads this season\'s open jobs, their prep and paint, and the next steps, then answers. It uses your own Claude usage and does not change the board. Try one of these:';
+    log.appendChild(intro);
+    const pr = document.createElement('div'); pr.className='presets';
+    ASK_PRESETS.forEach(q=>{ const b=document.createElement('button'); b.type='button'; b.textContent=q; b.onclick=()=>askSend(q); pr.appendChild(b); });
+    log.appendChild(pr);
+  }
+  for(const t of askTurns){
+    const d=document.createElement('div'); d.className='msg '+(t.role==='user'?'me':'ai'); d.textContent=t.content; log.appendChild(d);
+    if(t.role==='assistant' && t.content && !t.pending){ const c=document.createElement('button'); c.className='btn sm copy'; c.type='button'; c.textContent='Copy'; c.onclick=async()=>{ try{ await navigator.clipboard.writeText(t.content); toast('Copied.'); }catch(e){ toast('Copying was blocked in this view.'); } }; d.appendChild(document.createElement('br')); d.appendChild(c); }
+  }
+  log.scrollTop = log.scrollHeight;
+}
+async function askSend(q){
+  q = (q||'').trim(); if(!q || !sample) return;
+  if(askCtl){ return; }
+  askTurns.push({role:'user', content:q});
+  const ans = {role:'assistant', content:'Thinking…', pending:true}; askTurns.push(ans);
+  $('#askBox').value=''; $('#askSend').textContent='Stop'; renderAsk();
+  askCtl = new AbortController();
+  const convo = [{role:'user', content:ASK_RULES()}, {role:'assistant', content:'Understood. Ask me about the board.'}]
+    .concat(askTurns.filter(t=>t!==ans).slice(-12).map(t=>({role:t.role, content:t.content})));
+  try{
+    const r = await sample(convo, {cache:false, signal:askCtl.signal, onText:({text})=>{ ans.content=text; renderAsk(); }});
+    ans.content = r.text + (r.truncated?'\n\n(Cut short. Ask for less at a time.)':'');
+  }catch(e){
+    const msg = {cancelled:'Stopped.', not_granted:'Claude was not allowed for this page.', sampling_disabled:'Claude is not available for this account.', rate_limited:'Too many questions right now, or your Claude usage limit was reached. Try again later.', session_expired:'Please sign in to Claude again.', refused:'Claude could not answer that. Try asking it differently.', prompt_too_large:'The board is too big to send in one question.'}[e&&e.code] || 'Something went wrong. Try again.';
+    ans.content = (e&&e.code!=='refused'&&e.text? e.text+'\n\n' : '') + msg;
+    if(e && ['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(e.code)) $('#askBtn').hidden = true;
+  }finally{
+    ans.pending=false; askCtl=null; $('#askSend').textContent='Send'; renderAsk();
+  }
+}
+async function initAsk(){
+  sample = await claude.use('sample').catch(()=>null);
+  if(sample && (me.isOwner || me.canEdit || writeOK())) $('#askBtn').hidden = false;
+}
+$('#askBtn').onclick = askOpen; $('#askClose').onclick = askClose;
+$('#askNew').onclick = ()=>{ askCtl?.abort(); askTurns=[]; renderAsk(); };
+$('#askForm').onsubmit = e=>{ e.preventDefault(); if(askCtl){ askCtl.abort(); return; } askSend($('#askBox').value); };
+$('#askBox').addEventListener('keydown',e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); if(!askCtl) askSend($('#askBox').value); } });
+
+// ---------- data menu ----------
+function backupJSON(){
+  mergeVariance();
+  const out = {exportedAt:new Date().toLocaleString(), jobs:S.jobs, paintOrders:S.paintOrders, testPatches:S.testPatches, seasonFigures:S.seasonFigures.filter(f=>f.producedRevenue!=null||f.labourDollars!=null||f.paintDollars!=null)};
+  return JSON.stringify(out,null,1);
+}
+function today(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+async function exportJSON(){
+  const dl = await claude.use('downloads').catch(()=>null);
+  if(!dl){ return copyJSON(); }
+  try{ await dl.save({filename:`production-planning-${today()}.json`, data:backupJSON()}); }
+  catch(e){ toast('Download not saved. You can use "Copy backup to clipboard" instead.'); }
+}
+async function copyJSON(){
+  try{ await navigator.clipboard.writeText(backupJSON()); toast('Backup copied. Paste it into a file or note to keep it.'); }
+  catch(e){ toast('Copying was blocked in this view.'); }
+}
+$('#importFile').onchange = async e=>{
+  const f = e.target.files[0]; e.target.value=''; if(!f) return;
+  let d;
+  try{ d = JSON.parse(await f.text()); if(!Array.isArray(d.jobs)) throw new Error('No jobs list in that file.'); }
+  catch(err){ return ask('Import failed: '+err.message,{cancel:''}); }
+  if(!writeOK()) return ask('Only the owner or an editor can import a backup.',{cancel:''});
+  if(!(await ask(`Import ${d.jobs.length} jobs, ${(d.paintOrders||[]).length} paint lines and ${(d.testPatches||[]).length} test patches? This replaces the whole board.`,{ok:'Replace board',danger:true}))) return;
+  closeDrawer();
+  const next = {jobs:d.jobs, paintOrders:d.paintOrders||[], testPatches:d.testPatches||[]};
+  if(me.isOwner){
+    next.seasonFigures = d.seasonFigures||[];
+    next.variance = d.jobs.filter(j=>j.quotingVarianceFlag||j.quotingVarianceAmount!=null||j.quotingVarianceNote).map(j=>({jobId:j.id, flag:!!j.quotingVarianceFlag, amount:j.quotingVarianceAmount??null, note:j.quotingVarianceNote||''}));
+  }
+  const ops = [];
+  for(const kind of Object.keys(next)){
+    const keep = new Set(next[kind].map(x=>docId(kind,x)));
+    S[kind].filter(x=>!keep.has(docId(kind,x))).forEach(x=>ops.push(()=>db.collection(COLS[kind]).doc(docId(kind,x)).delete()));
+    next[kind].forEach(x=>ops.push(()=>db.collection(COLS[kind]).doc(docId(kind,x)).set(bodyFor(kind,x))));
+    S[kind] = clone(next[kind]);
+  }
+  renderAll();
+  let n=0;
+  for(const op of ops){ await writeDoc(op); n++; if(n%10===0){ $('#sync').textContent=`Importing ${n} of ${ops.length}…`; await new Promise(r=>setTimeout(r,150)); } }
+  mergeVariance(); setSync(); renderAll(); toast('Import finished.');
+};
+$('#menu').addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]'); if(!b) return; $('#menu').classList.remove('on');
+  if(b.dataset.act==='export') exportJSON();
+  if(b.dataset.act==='copy') copyJSON();
+  if(b.dataset.act==='import') $('#importFile').click();
+});
+
+// ---------- wiring ----------
+function renderMain(){
+  if(dbState==='loading' && !S.jobs.length){ $('#main').innerHTML='<div class="empty">Loading the board…</div>'; return; }
+  if(dbState!=='loading' && !S.jobs.length && ['todo','board','table'].includes(ui.view)){ $('#main').innerHTML = writeOK() ? '<div class="empty">No jobs yet. Use + Job to add one, or Data, then Import a backup.</div>' : '<div class="empty">This board is only open to its owner and Production Manager. Ask the owner for Editor access.</div>'; return; }
+  ({todo:renderTodo, shop:renderShop, board:renderBoard, table:renderTable, paint:renderPaint, tp:renderShop, pct:renderPct})[ui.view]();
+}
+function renderAll(){ renderHeader(); $('#filters').innerHTML=''; renderFilters(); renderMain(); }
+
+document.addEventListener('click',e=>{
+  if(!e.target.closest('#menu,#menuBtn')) $('#menu').classList.remove('on');
+  const s = e.target.closest('[data-season]'); if(s){ ui.season=+s.dataset.season; savePrefs(); renderAll(); return; }
+  if(e.target.closest('[data-newseason]')){ ask('Add which season (year)?',{ok:'Add season', input:String(Math.max(...seasons())+1)}).then(v=>{ const y=parseInt(v); if(y && !seasons().includes(y)){ S.extraSeasons.push(y); saveMeta(); ui.season=y; savePrefs(); renderAll(); } }); return; }
+  const v = e.target.closest('[data-view]'); if(v){ ui.view=v.dataset.view; savePrefs(); renderAll(); return; }
+  const row = e.target.closest('#main [data-job]');
+  if(row && row.dataset.job && !e.target.closest('input')) openJob(+row.dataset.job);
+});
+$('#scrim').onclick = closeDrawer; $('#dClose').onclick = closeDrawer;
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if($('#ask').classList.contains('on')) askClose(); else closeDrawer(); $('#menu').classList.remove('on'); } });
+$('#menuBtn').onclick = ()=>$('#menu').classList.toggle('on');
+$('#whoBtn').onclick = teamPanel;
+$('#addJob').onclick = ()=>{
+  const id = nextId(S.jobs);
+  const j = {id, season:ui.season, clientName:'', simonRef:'', status:'1. New', timeline:'', category:'Flexible Range', confirmedDates:'', hrs:0, jobType:'', specialConditions:'', pwStatus:'', pwHrs:'', tpStatus:'1. TP Required',
+    flagHazardAnalysis:false, flagNextDoorFlyers:false, flagTpPaintOrdered:false, flagProjectPaintOrdered:false, flagFinalPayment:false, flagPayrollHours:false, flagProductionPlanner:false, inSchedule:false,
+    sortOrder:-1, quotingVarianceFlag:false, quotingVarianceAmount:null, quotingVarianceNote:''};
+  if(!writeOK()) return toast('Jobs can only be added by people who can edit this board.');
+  j.sortOrder = Math.min(0, ...S.jobs.filter(x=>x.season===ui.season).map(x=>x.sortOrder??0)) - 1;
+  S.jobs.push(j); put('jobs', j, 0); renderAll(); openJob(id);
+  setTimeout(()=>$('[data-f="clientName"]')?.focus(),220);
+  toast('Remember the 0-hour "get afters" line in SIMON.');
+};
+// Team panel for the GitHub/Firebase version: the owner adds and removes people by email.
+function teamPanel(){
+  const m = document.createElement('div'); m.className='modal';
+  m.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" style="max-width:580px">
+    <h3 style="margin:0 0 6px">Team</h3>
+    <p id="youAre"></p>
+    <table class="roles"><tbody>
+      <tr><td><b>Owner</b></td><td>Everything, and the only one who can add people, enter season figures and flag quoting variance.</td></tr>
+      <tr><td><b>Editor</b></td><td>The Production Manager. Sees and edits all jobs, paint lines and test patches, and sees the Percentages tab and any quoting variance.</td></tr>
+      <tr><td><b>Anyone else</b></td><td>Sees nothing. An account alone gives no access until the owner adds its email here.</td></tr>
+    </tbody></table>
+    <div id="teamBox"><p class="hint">Loading…</p></div>
+    <div class="acts"><button class="btn" id="tmOut">Sign out</button><button class="btn primary" data-a="1">Close</button></div></div>`;
+  m.querySelector('#youAre').textContent = 'You are signed in as ' + (me.name||'you') + ' (' + me.id + ')' + (roleLabel()? ', ' + roleLabel() + '.' : '.');
+  const done=()=>{ m.remove(); document.removeEventListener('keydown',key,true); };
+  const key=e=>{ if(e.key==='Escape'){ e.stopPropagation(); done(); } };
+  m.addEventListener('click',e=>{ if(e.target===m || e.target.closest('[data-a]')) done(); });
+  document.addEventListener('keydown',key,true);
+  document.body.appendChild(m); m.querySelector('[data-a]').focus();
+  m.querySelector('#tmOut').onclick = ()=>window.__signOut();
+  const F = window.__fbFs, box = m.querySelector('#teamBox');
+  const load = async()=>{
+    let rows=[]; try{ (await F.getDocs(F.collection(F.fs,'members'))).forEach(d=>rows.push(d.data())); }catch(e){ box.innerHTML='<p class="hint">The team list could not be loaded.</p>'; return; }
+    rows.sort((a,b)=>(a.role==='owner'?-1:0)-(b.role==='owner'?-1:0) || String(a.email).localeCompare(b.email));
+    box.innerHTML = `<h4 style="margin:14px 0 6px">People with access</h4>
+      <table class="team-list"><tbody>${rows.map(r=>`<tr><td><b>${esc(r.name||'')}</b></td><td>${esc(r.email)}</td><td>${r.role==='owner'?'Owner':'Editor'}</td><td>${me.isOwner&&r.role!=='owner'?`<button class="btn sm danger" data-rm="${esc(r.email)}">Remove</button>`:''}</td></tr>`).join('')}</tbody></table>
+      ${me.isOwner?`<h4 style="margin:14px 0 6px">Add someone</h4>
+      <form id="tmAdd" style="display:flex;gap:6px;flex-wrap:wrap"><input id="tmName" placeholder="Name" style="flex:1 1 120px"><input id="tmEmail" type="email" placeholder="Email" required style="flex:2 1 180px"><button class="btn primary">Add as Editor</button></form>
+      <p class="hint">Then send them the site link. They press <b>Create an account</b> with that same email and confirm it from the email they get.</p>`:''}`;
+    box.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{ if(!(await ask(`Remove ${b.dataset.rm}? They lose access straight away.`,{ok:'Remove',danger:true}))) return; try{ await F.deleteDoc(F.doc(F.fs,'members',b.dataset.rm)); toast('Removed.'); load(); }catch(e){ toast('Could not remove ('+(e.code||'error')+').'); } });
+    const f = box.querySelector('#tmAdd');
+    if(f) f.onsubmit = async e=>{ e.preventDefault(); const email = box.querySelector('#tmEmail').value.trim().toLowerCase(); const name = box.querySelector('#tmName').value.trim();
+      try{ await F.setDoc(F.doc(F.fs,'members',email),{email, name, role:'editor', addedAt:Date.now()}); toast(`${email} added as Editor.`); load(); }catch(err){ toast('Could not add ('+(err.code||'error')+').'); } };
+  };
+  load();
+}
+
+renderAll();
+connect();
+</script>
+</body>
+</html>

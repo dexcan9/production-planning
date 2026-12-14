@@ -1,0 +1,28 @@
+rules_version = '2';
+// Paste into Firebase console > Firestore Database > Rules, after replacing OWNER_EMAIL with your
+// own sign-in email in lower case. Nobody can read anything unless they are signed in with a confirmed
+// email that the owner has added in Team.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function email() { return request.auth.token.email.lower(); }
+    function isOwner() { return signedIn() && email() == 'OWNER_EMAIL'; }
+    function isMember() { return isOwner() || (signedIn() && exists(/databases/$(database)/documents/members/$(email()))); }
+
+    match /members/{who} {
+      allow read: if isMember();
+      allow write: if isOwner();
+    }
+    match /figures/{id} {
+      allow read: if isMember();
+      allow write: if isOwner();
+    }
+    match /variance/{id} {
+      allow read: if isMember();
+      allow write: if isOwner();
+    }
+    match /{col}/{id} {
+      allow read, write: if isMember() && col in ['jobs', 'paint', 'patches', 'history', 'meta'];
+    }
+  }
+}
