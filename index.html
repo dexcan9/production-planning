@@ -17,7 +17,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 header{position:sticky;top:0;z-index:20;background:var(--panel);border-bottom:1px solid var(--line)}
-.bar{display:flex;align-items:center;gap:12px;padding:10px 16px;flex-wrap:wrap}
+.bar{display:flex;align-items:center;gap:10px;padding:8px 16px;flex-wrap:wrap}
 h1{font-size:17px;margin:0 8px 0 0;white-space:nowrap}
 h1 small{display:block;font-size:11px;color:var(--muted);font-weight:500}
 .tabs{display:flex;gap:4px;flex-wrap:wrap}
@@ -31,10 +31,13 @@ h1 small{display:block;font-size:11px;color:var(--muted);font-weight:500}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .btn.danger{color:var(--bad);border-color:#ecc6c2}
 .btn.sm{padding:3px 8px;font-size:12px}
-.stats{display:flex;gap:10px;padding:0 16px 10px;flex-wrap:wrap}
-.stat{background:var(--bg);border-radius:8px;padding:6px 12px}
-.stat b{font-size:16px}
-.stat span{color:var(--muted);font-size:12px;display:block}
+.stats{display:flex;gap:8px;padding:0 16px 8px;flex-wrap:wrap}
+.stat{background:var(--bg);border-radius:8px;padding:4px 11px;display:flex;align-items:baseline;gap:6px;border:1px solid transparent}
+.stat b{font-size:15px}
+.stat span{color:var(--muted);font-size:12px}
+button.stat{cursor:pointer;font:inherit;text-align:left}
+button.stat:hover{border-color:var(--line)}
+.stat.alertish b{color:var(--bad)}
 .filters{display:flex;gap:8px;padding:10px 16px;flex-wrap:wrap;align-items:center}
 .filters input[type=search]{min-width:200px}
 input[type=text],input[type=search],input[type=number],select,textarea{border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 8px;min-width:0}
@@ -42,8 +45,10 @@ textarea{width:100%;resize:vertical;min-height:54px}
 label.chk{display:inline-flex;gap:6px;align-items:center;cursor:pointer;user-select:none}
 main{padding:0 16px 40px}
 /* Board */
-.board{display:flex;gap:12px;overflow-x:auto;padding-bottom:12px;align-items:flex-start}
-.col{flex:0 0 268px;background:#ebe9e3;border-radius:var(--radius);padding:8px;min-height:120px}
+.board{display:flex;gap:10px;overflow-x:auto;padding-bottom:12px;align-items:flex-start}
+.col{flex:1 1 0;min-width:205px;max-width:320px;background:#ebe9e3;border-radius:var(--radius);padding:8px;min-height:120px}
+.col.empty-col{flex:0 0 120px;min-width:120px}
+.col.empty-col h3{flex-direction:column;gap:2px}
 .col.drop{outline:2px dashed var(--accent);outline-offset:-2px}
 .col h3{font-size:13px;margin:2px 4px 8px;display:flex;justify-content:space-between;color:#3b4349}
 .col h3 span{color:var(--muted);font-weight:500}
@@ -55,6 +60,7 @@ main{padding:0 16px 40px}
 .card .name{font-weight:700;display:flex;justify-content:space-between;gap:6px}
 .card .hrs{white-space:nowrap;color:var(--muted);font-weight:600}
 .card .meta{color:var(--muted);font-size:12px;margin-top:2px}
+.card .meta.clamp{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
 .chip{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--bg);color:#3b4349;white-space:nowrap}
 .chip.ok{background:var(--ok-soft);color:var(--ok)}
@@ -65,7 +71,7 @@ main{padding:0 16px 40px}
 .prog i{display:block;height:100%;background:var(--ok)}
 .card.done .body{padding:5px 10px}
 .card.done .name{font-weight:600;color:var(--muted)}
-.gate{margin-top:6px;font-size:11px;color:var(--warn)}
+.gate{margin-top:6px;font-size:11px;color:var(--warn);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* Tables */
 .tablewrap{overflow-x:auto;background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow)}
 table{border-collapse:collapse;width:100%;font-size:13px}
@@ -80,7 +86,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 /* Drawer */
 .scrim{position:fixed;inset:0;background:rgba(20,24,28,.35);z-index:40;display:none}
 .scrim.on{display:block}
-.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--panel);z-index:50;transform:translateX(100%);transition:transform .2s;display:flex;flex-direction:column;box-shadow:-4px 0 24px rgba(0,0,0,.12)}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(600px,100%);background:var(--panel);z-index:50;transform:translateX(100%);transition:transform .2s;display:flex;flex-direction:column;box-shadow:-4px 0 24px rgba(0,0,0,.12)}
 .drawer.on{transform:none}
 .drawer .head{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
 .drawer .head h2{font-size:17px;margin:0;flex:1}
@@ -117,7 +123,18 @@ legend{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.0
 .steps .pri0 .t::before{content:"● ";color:var(--bad)}
 .steps .pri1 .t::before{content:"● ";color:var(--warn)}
 .steps .pri2 .t::before,.steps .pri3 .t::before,.steps .pri4 .t::before{content:"● ";color:#b9b6ad}
-.next{margin-top:6px;font-size:12px;color:var(--accent);font-weight:600}
+.next{margin-top:6px;font-size:12px;color:var(--accent);font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+td.nw{white-space:nowrap}
+.todo-jump{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
+.todo-jump button{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:4px 11px;font-weight:600;font-size:13px}
+.todo-jump button b{margin-right:4px}
+.todo-jump button.p0 b{color:var(--bad)} .todo-jump button.pc b{color:var(--warn)}
+.stagebar{display:flex;gap:3px;flex-wrap:wrap;margin:10px 0 2px}
+.stagebar button{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:3px 9px;font-size:12px;font-weight:600;color:var(--muted)}
+.stagebar button.past{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.stagebar button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.stagebar button:disabled{cursor:default}
+.mnav{display:none}
 .nextbox{background:var(--accent-soft);border-radius:8px;padding:8px 10px;margin-top:10px}
 .nextbox .steps li{border-top-color:#cfdfeb}
 .more summary,.fold>summary{cursor:pointer;color:var(--accent);font-size:13px;font-weight:600;padding:4px 0}
@@ -180,7 +197,21 @@ fieldset:disabled{opacity:.85}
 .banner-msg{margin:10px 16px 0;background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:8px 12px}
 @media (max-width:640px){
   .grid,.checks{grid-template-columns:1fr}
-  .col{flex-basis:240px}
+  .col{flex:0 0 250px;max-width:none}
+  #viewTabs{display:none}
+  .mnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--panel);border-top:1px solid var(--line);overflow-x:auto;padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+  .mnav button{flex:1 0 auto;border:none;background:none;padding:6px 10px;font-size:12px;font-weight:600;color:var(--muted);border-radius:8px;white-space:nowrap}
+  .mnav button.on{color:#fff;background:var(--accent)}
+  .mnav .n{display:inline-block;min-width:16px;padding:0 4px;margin-left:3px;border-radius:8px;background:var(--bad);color:#fff;font-size:10px;line-height:16px}
+  body{padding-bottom:64px}
+  .toast{bottom:76px}
+  .sync{display:none}
+  h1{font-size:15px;margin:0}
+  .bar .btn{padding:5px 9px;font-size:13px}
+  #who{display:inline-block;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+  #askBtn{display:none!important}
+  .todo-jump{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+  .todo-jump button{flex:0 0 auto}
   h1 small{display:none}
   header{position:static}
   .bar{gap:8px;padding:10px 12px}
@@ -342,6 +373,7 @@ onAuthStateChanged(auth, u => { if (started && !u) return location.reload(); gat
 </header>
 <div id="note"></div>
 <div class="filters" id="filters"></div>
+<nav class="mnav" id="mnav" aria-label="Views"></nav>
 <main id="main"></main>
 
 <div class="scrim" id="scrim"></div>
@@ -394,7 +426,7 @@ let S = {jobs:[], paintOrders:[], testPatches:[], seasonFigures:[], variance:[],
 let db = null, dbState = 'loading', readOnly = false;
 let me = {id:null, name:'', avatarUrl:'', isOwner:false, canEdit:false}, canWrite = null, userApi = null;
 function writeOK(){ return !!db && !readOnly && canWrite !== false; }
-let ui = {season: new Date().getFullYear() + (new Date().getMonth()>=9 ? 1 : 0), view:'board', q:'', cat:'', tl:'', type:'', hideDone:false, sort:{key:'sortOrder',dir:1}, open:null};
+let ui = {season: new Date().getFullYear() + (new Date().getMonth()>=9 ? 1 : 0), view:'board', q:'', cat:'', tl:'', type:'', hideDone:true, sort:{key:'sortOrder',dir:1}, open:null};
 try{ Object.assign(ui, JSON.parse(localStorage.getItem(KEY+':ui')||'{}'), {open:null}); }catch(e){}
 ui.view = 'todo'; // always open on the to-do list
 
@@ -788,13 +820,13 @@ function renderTodo(){
     ['Missing information','Fill these in so the job can be planned', r=>r.steps[0].pri===4],
   ];
   const total = rows.reduce((s,r)=>s+r.steps.length,0);
-  let html = `<div class="todo-intro"><b>${total ? `${total} next step${total>1?'s':''} on ${rows.length} job${rows.length>1?'s':''}, ${ui.season}` : `Nothing waiting for ${ui.season}`}</b>
-    <div class="hint">Worked out from each job card. Once a job is scheduled, the Production Manager owns getting it to Ready: colour confirmed, pressure washing 5 to 10 days before exterior painting, and paint ordered and on site before the crew starts. Ticking a step updates the job and can be undone.</div></div>`;
-  for(const [title,sub,test] of sections){
-    const list = test ? restRows.filter(test).sort(order) : colRows;
+  const lists = sections.map(([title,sub,test])=>({title, sub, list: test ? restRows.filter(test).sort(order) : colRows}));
+  let html = !total ? `<div class="todo-intro"><b>Nothing waiting for ${ui.season}.</b></div>` :
+    `<div class="todo-jump" title="Click an item to open the job at the field to fill in. It ticks off once done.">${lists.filter(x=>x.list.length).map((x,i)=>`<button data-jump="sec${sections.findIndex(s=>s[0]===x.title)}" class="${x.title.startsWith('Fix')?'p0':x.title.startsWith('Colours')?'pc':''}"><b>${x.list.length}</b>${esc(x.title)}</button>`).join('')}</div>`;
+  for(const {title,sub,list} of lists){
     if(!list.length) continue;
     const fold = title==='Closeout' || title==='Missing information';
-    const head = `<h3 class="todo-sec" style="display:inline-flex">${esc(title)} <span>${list.length} job${list.length>1?'s':''} · ${esc(sub)}</span></h3>`;
+    const head = `<h3 class="todo-sec" id="sec${sections.findIndex(s=>s[0]===title)}" style="display:inline-flex">${esc(title)} <span>${list.length} job${list.length>1?'s':''} · ${esc(sub)}</span></h3>`;
     html += fold ? `<details class="fold"><summary>${head}</summary>` : head;
     html += list.map(({j,steps,all})=>`<div class="tj"><div class="bar" style="background:${TL_COLOR[j.timeline]||'#90a4ae'}"></div><div class="in">
       <div class="tj-head" data-job="${j.id}"><b>${esc(j.clientName||'Unnamed job')}</b><span>${esc(short(j.status))} · ${esc(short(j.timeline)||'no timeline')}${j.category?' · '+esc(j.category):''} · ${fmtH(num(j.hrs))} h · ${esc(j.jobType||'')}${j.startNote?' · Start: '+esc(j.startNote):''}</span></div>
@@ -802,6 +834,7 @@ function renderTodo(){
     if(fold) html += '</details>';
   }
   $('#main').innerHTML = html;
+  $('#main').querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{ const t=$('#'+b.dataset.jump); if(!t) return; const d=t.closest('details'); if(d) d.open=true; t.scrollIntoView({block:'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); });
 }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-step]'); if(b){ e.stopPropagation(); runStep(b); return; }
   const g=e.target.closest('[data-go]'); if(g && !e.target.closest('input,a,summary')){ e.stopPropagation(); const [id,i]=g.dataset.go.split(':').map(Number); const j=S.jobs.find(x=>x.id===id); const st=j&&jobSteps(j)[i]; if(st) goStep(j, st); } }, true);
@@ -826,23 +859,27 @@ function renderHeader(){
   $('#menu [data-act="import"]').style.display = w ? '' : 'none';
   const who = $('#who'); who.textContent = '';
   if(me.avatarUrl){ const im=document.createElement('img'); im.src=me.avatarUrl; im.alt=''; who.appendChild(im); }
-  who.appendChild(document.createTextNode((me.name||'You')+(roleLabel()?' · '+roleLabel():'')));
+  const narrow = matchMedia('(max-width:640px)').matches;
+  who.appendChild(document.createTextNode(narrow ? (String(me.name||'You').split(' ')[0]) : (me.name||'You')+(roleLabel()?' · '+roleLabel():'')));
   if(!(me.isOwner||me.canEdit) && ui.view==='pct') ui.view='board';
   $('#seasonTabs').innerHTML = seasons().map(s=>`<button class="tab ${s===ui.season?'on':''}" data-season="${s}">${s}</button>`).join('')
     + (w?`<button class="tab" data-newseason title="Add a season">+</button>`:'');
   const fixNow = S.jobs.filter(j=>j.season===ui.season && jobSteps(j).some(x=>x.pri===0)).length;
   const views = [['todo','To do'+(fixNow?`<span class="n">${fixNow}</span>`:'')],['board','Board'],['table','Table'],['shop','Test patches & paint'],['paint','Paint orders']].concat((me.isOwner||me.canEdit)?[['pct','Percentages']]:[]);
   $('#viewTabs').innerHTML = views.map(([k,l])=>`<button class="tab ${ui.view===k?'on':''}" data-view="${k}">${l}</button>`).join(''); // labels are fixed text
+  $('#mnav').innerHTML = views.map(([k,l])=>`<button class="${ui.view===k?'on':''}" data-view="${k}">${l.replace('Test patches & paint','Patches & paint').replace('class="n"','class="n"')}</button>`).join('');
   const all = S.jobs, cur = S.jobs.filter(j=>j.season===ui.season);
   const open = js=>js.filter(j=>!isDone(j)).reduce((s,j)=>s+num(j.hrs),0);
   const tot = js=>js.reduce((s,j)=>s+num(j.hrs),0);
   const readyFlags = cur.filter(j=>stageIndex(j.status)===4 && readyIssues(j).length).length;
+  const colourJobs = cur.filter(j=>!isDone(j) && stageIndex(j.status)<6 && unpicked(j).length).length;
   $('#stats').innerHTML = `
-    <div class="stat"><b>${fmtH(open(cur))}</b> / ${fmtH(tot(cur))} h<span>Work left, ${ui.season}</span></div>
-    <div class="stat"><b>${fmtH(open(all))}</b> / ${fmtH(tot(all))} h<span>Work left, all seasons</span></div>
-    <div class="stat"><b>${cur.filter(j=>!isDone(j)).length}</b> of ${cur.length}<span>Open jobs, ${ui.season}</span></div>
-    <div class="stat"><b>${cur.filter(j=>j.timeline==='0. ASAP' && !isDone(j)).length}</b><span>Open ASAP jobs</span></div>
-    <div class="stat"><b style="color:${readyFlags?'var(--warn)':'inherit'}">${readyFlags}</b><span>At Ready with gaps</span></div>`;
+    <div class="stat" title="Quoted hours of jobs not yet Completed or Closed"><b>${fmtH(open(cur))} h</b><span>work left of ${fmtH(tot(cur))} h</span></div>
+    <div class="stat"><b>${cur.filter(j=>!isDone(j)).length}</b><span>open jobs of ${cur.length}</span></div>
+    <button class="stat ${readyFlags?'alertish':''}" data-goto="todo" title="Jobs at Ready that are missing colour, washing or paint"><b>${readyFlags}</b><span>at Ready with gaps</span></button>
+    <button class="stat ${colourJobs?'alertish':''}" data-goto="todo" title="Jobs with at least one colour still to pick"><b>${colourJobs}</b><span>need colours</span></button>
+    <div class="stat"><b>${cur.filter(j=>j.timeline==='0. ASAP' && !isDone(j)).length}</b><span>open ASAP</span></div>`;
+  $('#stats').querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>{ ui.view=b.dataset.goto; savePrefs(); renderAll(); });
 }
 function renderFilters(){
   const show = ['board','table'].includes(ui.view);
@@ -884,7 +921,7 @@ function cardHTML(j){
     <div class="banner" style="background:${color}"><span>${esc(short(j.timeline)||'No timeline')}</span><span></span></div>
     <div class="body">
       <div class="name"><span>${esc(j.clientName)}</span><span class="hrs">${fmtH(num(j.hrs))} h</span></div>
-      <div class="meta">${esc(j.jobType||'—')}${j.specialConditions?' · '+esc(j.specialConditions.length>70?j.specialConditions.slice(0,70)+'…':j.specialConditions):''}</div>
+      <div class="meta clamp" title="${esc(j.specialConditions||'')}">${esc(j.jobType||'—')}${j.specialConditions?' · '+esc(j.specialConditions):''}</div>
       ${j.startNote?`<div class="meta"><b>Start:</b> ${esc(j.startNote)}</div>`:''}
       ${j.confirmedDates?`<div class="meta">📅 ${esc(j.confirmedDates)}</div>`:''}
       <div class="chips">${chips.join('')}</div>
@@ -898,8 +935,8 @@ function renderBoard(){
   const cols = STAGES.map((st,i)=>{
     const js = jobs.filter(j=>stageIndex(j.status)===i);
     const hrs = js.reduce((s,j)=>s+num(j.hrs),0);
-    return `<div class="col" data-stage="${esc(st)}"><h3>${esc(short(st))} <span>${js.length} · ${fmtH(hrs)} h</span></h3>${js.map(cardHTML).join('')}</div>`;
-  }).join('');
+    return `<div class="col${js.length?'':' empty-col'}" data-stage="${esc(st)}"><h3>${esc(short(st))} <span>${js.length} · ${fmtH(hrs)} h</span></h3>${js.map(cardHTML).join('')}</div>`;
+  }).filter((html,i)=> !(ui.hideDone && i>=6)).join('');
   $('#main').innerHTML = `<div class="board">${cols}</div>`;
   // drag & drop
   let dragId=null;
@@ -949,10 +986,10 @@ function renderTable(){
   $('#main').innerHTML = `<div class="tablewrap"><table><thead><tr>${cols.map(([key,l,n])=>`<th class="${n?'num':''}" data-sort="${key}">${l}${k===key?(d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>
     ${jobs.map(j=>`<tr class="click" data-job="${j.id}">
       <td><b>${esc(j.clientName)}</b>${j.simonRef?` <span class="muted">#${esc(j.simonRef)}</span>`:''}</td>
-      <td>${esc(j.status)}</td>
-      <td><span class="chip" style="background:${TL_COLOR[j.timeline]||'#90a4ae'};color:#fff">${esc(short(j.timeline))}</span></td>
-      <td>${esc(j.category)}</td><td class="num">${fmtH(num(j.hrs))}</td><td>${esc(j.jobType)}</td>
-      <td>${esc(short(j.pwStatus))}</td><td class="num">${esc(j.pwHrs)}</td><td>${esc(short(j.tpStatus))}</td>
+      <td class="nw">${esc(short(j.status))}</td>
+      <td class="nw">${j.timeline?`<span class="chip" style="background:${TL_COLOR[j.timeline]||'#90a4ae'};color:#fff">${esc(short(j.timeline))}</span>`:''}</td>
+      <td class="nw">${esc(j.category)}</td><td class="num">${fmtH(num(j.hrs))}</td><td>${esc(j.jobType)}</td>
+      <td class="nw">${esc(short(j.pwStatus))}</td><td class="num">${esc(j.pwHrs)}</td><td class="nw">${esc(short(j.tpStatus))}</td>
       <td class="num">${checkedCount(j)}/${FLAGS.length}</td><td>${esc(j.startNote||'')}</td><td class="muted">${esc(j.confirmedDates)}</td></tr>`).join('')}
     </tbody><tfoot><tr><td colspan="4"><b>${jobs.length} jobs</b></td><td class="num"><b>${fmtH(total)}</b></td><td colspan="7"></td></tr></tfoot></table></div>`;
   $('#main').querySelectorAll('th[data-sort]').forEach(th=>th.onclick=()=>{ const key=th.dataset.sort; ui.sort = {key, dir: ui.sort.key===key? -ui.sort.dir : 1}; renderMain(); });
@@ -1043,7 +1080,9 @@ function openJob(id){
   const pos = S.paintOrders.filter(p=>p.jobId===id);
   const tps = S.testPatches.filter(t=>t.jobId===id);
   const iss = readyIssues(j);
-  $('#dBody').innerHTML = `<div id="focusbar"></div>
+  const si = stageIndex(j.status);
+  $('#dBody').innerHTML = `<div class="stagebar" role="group" aria-label="Stage">${STAGES.map((st,i)=>`<button type="button" data-setstage="${esc(st)}" class="${i===si?'on':i<si?'past':''}" ${writeOK()?'':'disabled'} aria-pressed="${i===si}">${esc(short(st))}</button>`).join('')}</div>
+  <div id="focusbar"></div>
   ${(()=>{ const st=jobSteps(j); return st.length?`<div class="nextbox"><b>Next steps</b>${stepsHTML(st,j)}</div>`:''; })()}
   <fieldset><legend>Job</legend><div class="grid">
     <label class="field full"><span>Client name (as in SIMON)</span><input type="text" data-f="clientName" value="${esc(j.clientName)}"></label>
@@ -1095,8 +1134,14 @@ function openJob(id){
     $('#dBody').querySelectorAll('#addPo,#addTp,#delJob,[data-delpo],[data-deltp],[data-usesugg]').forEach(el=>el.style.display='none');
   }
   renderHistory(j.id);
+  $('#dBody').querySelectorAll('[data-setstage]').forEach(b=>b.onclick=()=>{
+    const st=b.dataset.setstage; if(!writeOK() || j.status===st) return;
+    const iss = st==='5. Ready' ? readyIssues(Object.assign({}, j, {status:st})) : [];
+    applyChanges([['jobs',j,{status:st}]], `Moved to ${short(st)}.`+(iss.length?` Still missing: ${iss.join(', ')}.`:''));
+  });
   const fresh = !$('#drawer').classList.contains('on') || $('#drawer').dataset.job!==String(id);
   $('#drawer').dataset.job = String(id);
+  if(fresh) $('#dBody').scrollTop = 0;
   showFocus(fresh);
   $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); $('#drawer').setAttribute('aria-hidden','false');
 }
