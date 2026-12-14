@@ -135,6 +135,31 @@ td.nw{white-space:nowrap}
 .stagebar button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .stagebar button:disabled{cursor:default}
 .mnav{display:none}
+.tp-flow{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap;margin:6px 0 4px}
+.tp-step{display:flex;gap:9px;align-items:center;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 12px;text-align:left;flex:1 1 150px}
+.tp-step .n,.tp-sec h3 .n{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:700;flex:none}
+.tp-step b{display:block}
+.tp-step small{color:var(--warn);font-weight:600}
+.tp-step.clear small{color:var(--ok)}
+.tp-step.clear .n{background:var(--ok)}
+.tp-arrow{align-self:center;color:var(--muted)}
+.tp-why{margin:6px 0 4px}
+.tp-sec{margin:18px 0 6px;scroll-margin-top:12px}
+.tp-sec-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.tp-sec h3{margin:0;font-size:15px;display:flex;gap:8px;align-items:center}
+.tp-ok{background:var(--ok-soft);color:var(--ok);border-radius:8px;padding:8px 12px;font-weight:600;font-size:13px}
+.tp-buy td{vertical-align:middle}
+.tp-col{color:var(--accent);font-weight:600}
+td.soon,.tp-appt.soon .tp-date{color:var(--bad);font-weight:700}
+.tp-appt{display:flex;gap:12px;align-items:flex-start;background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow);padding:10px 12px;margin-bottom:8px;flex-wrap:wrap}
+.tp-date{flex:0 0 70px;font-weight:700}
+.tp-main{flex:1 1 260px;min-width:0}
+.tp-acts{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.tp-sec details.fold{margin-top:8px}
+.tp-sec a,.tp-buy a{color:var(--ink);text-decoration:none}
+.tp-sec a:hover{text-decoration:underline}
+.tp-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tp-chip{display:inline-flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 4px 3px 10px;font-size:13px}
 .nextbox{background:var(--accent-soft);border-radius:8px;padding:8px 10px;margin-top:10px}
 .nextbox .steps li{border-top-color:#cfdfeb}
 .more summary,.fold>summary{cursor:pointer;color:var(--accent);font-size:13px;font-weight:600;padding:4px 0}
@@ -212,6 +237,13 @@ fieldset:disabled{opacity:.85}
   #askBtn{display:none!important}
   .todo-jump{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
   .todo-jump button{flex:0 0 auto}
+  .tp-arrow{display:none}
+  .tp-step{flex:1 1 140px}
+  .tp-buy thead{display:none}
+  .tp-buy tr{display:grid;grid-template-columns:1fr auto;border-bottom:1px solid var(--line)}
+  .tp-buy td{border:none;padding:3px 9px}
+  .tp-buy td:nth-child(1){grid-column:1/-1;padding-top:8px}
+  .tp-buy td.num{grid-column:2;grid-row:2/4;align-self:center}
   h1 small{display:none}
   header{position:static}
   .bar{gap:8px;padding:10px 12px}
@@ -1392,7 +1424,143 @@ function tpCardsHTML(cards, lines){
     return g.name==='Done' ? `<details class="fold"><summary>${head}</summary>${g.items.map(card).join('')}</details>` : head + g.items.map(card).join('');
   }).join('');
 }
+// ---------- Test patches: one clear flow per job — pick colour, order paint, book and do the patch, client confirms ----------
+function tpNeeds(j){
+  if(stageIndex(j.status)>=6 || j.tpStatus==='4. TP Approved') return false;
+  return ['1. TP Required','2. TP Scheduled','3. TP Completed'].includes(j.tpStatus) || (!j.tpStatus && stageIndex(j.status)<=2) || S.testPatches.some(t=>t.jobId===j.id && !t.done);
+}
+function tpModel(){
+  const jobs = S.jobs.filter(j=>j.season===ui.season && tpNeeds(j));
+  const rows = jobs.map(j=>{
+    const lines = S.paintOrders.filter(p=>p.jobId===j.id && (num(p.tpGal)>0 || p.orderedForTp));
+    const appts = S.testPatches.filter(t=>t.jobId===j.id).sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0));
+    const open = appts.filter(t=>!(t.done && t.clientConfirmed));
+    const next = open[0] || null;
+    const d = next && String(next.dateTime||'').trim(), dated = !!(d && !/^tbd$/i.test(d));
+    const ts = dated ? Date.parse(d.replace(/(\d)(st|nd|rd|th)\b/,'$1')+' '+j.season) : NaN;
+    const noColour = lines.filter(p=>!colourPicked(p));
+    const toBuy = lines.filter(p=>colourPicked(p) && !p.orderedForTp);
+    const ordered = lines.filter(p=>p.orderedForTp);
+    const step = noColour.length || !lines.length ? 1 : toBuy.length ? 2 : (!next || !next.done) ? 3 : 4;
+    return {j, lines, appts, next, dated, date: dated ? d : '', ts: isFinite(ts) ? ts : null, noColour, toBuy, ordered, step};
+  });
+  const byDate = (a,b)=> (a.ts??9e15)-(b.ts??9e15) || ((startTime(a.j)??9e15)-(startTime(b.j)??9e15)) || String(a.j.clientName).localeCompare(b.j.clientName);
+  return rows.sort(byDate);
+}
+function markTpOrdered(ps){
+  if(!writeOK() || !ps.length) return;
+  const changes = ps.map(p=>['paintOrders', p, {orderedForTp:true, tpOrderDate:shortDate()}]);
+  for(const jid of new Set(ps.map(p=>p.jobId))){
+    const j = S.jobs.find(x=>x.id===jid); if(!j) continue;
+    const rest = S.paintOrders.filter(p=>p.jobId===jid && num(p.tpGal)>0 && !p.orderedForTp && !ps.includes(p));
+    if(!rest.length) changes.push(['jobs', j, {flagTpPaintOrdered:true}]);
+  }
+  applyChanges(changes, ps.length===1 ? `Ordered: ${ps[0].tpGal||1} gal ${[ps[0].product, ps[0].colorName].filter(Boolean).join(' ')}.` : `${ps.length} test patch paint lines marked ordered.`);
+}
+function renderTP(){
+  const w = writeOK(), rows = tpModel();
+  const buy = rows.flatMap(r=>r.toBuy.map(p=>({p, r})));
+  const gal = buy.reduce((s,x)=>s+num(x.p.tpGal||1),0);
+  const needColour = rows.filter(r=>r.noColour.length);
+  const noLines = rows.filter(r=>!r.lines.length);
+  const booked = rows.filter(r=>r.next);
+  const unbooked = rows.filter(r=>!r.next);
+  const waitConfirm = booked.filter(r=>r.next.done && !r.next.clientConfirmed);
+  const steps = [
+    ['tpColour', '1', 'Pick colours', needColour.length + noLines.length, 'jobs'],
+    ['tpBuy', '2', 'Order paint', buy.length, buy.length===1?'line':'lines'],
+    ['tpBook', '3', 'Book & do patch', unbooked.length + booked.filter(r=>!r.next.done).length, 'jobs'],
+    ['tpConfirm', '4', 'Client confirms', waitConfirm.length, 'jobs'],
+  ];
+  const needBy = r => r.date ? `Patch ${esc(r.date)}` : r.next ? 'Patch booked, no date' : 'Not booked yet';
+  const soon = r => r.ts!=null && r.ts - Date.now() < 7*864e5;
+  const lineLabel = p => `<b>${esc(p.tpGal||'1')} gal</b> ${esc([p.product,p.gloss].filter(Boolean).join(' ')||'Paint')} <span class="tp-col">${esc([p.colorName,p.colorNum].filter(Boolean).join(' ')||'')}</span>`;
+  const paintState = r => !r.lines.length ? '<span class="chip bad">No paint listed</span>'
+    : r.noColour.length ? `<span class="chip bad">${r.noColour.length} colour${r.noColour.length>1?'s':''} not picked</span>`
+    : r.toBuy.length ? `<span class="chip warn">${r.toBuy.length} to order</span>` : '<span class="chip ok">Paint ordered ✓</span>';
+
+  let html = `<div class="shop-head">
+      <div class="seg2"><button data-shopmode="tp" class="on">Test patches</button><button data-shopmode="project">Project paint</button></div>
+      <span class="muted">${rows.length} job${rows.length===1?'':'s'} need a test patch · ${ui.season}</span></div>
+    <div class="tp-flow">${steps.map(([id,n,label,count,unit])=>`<button class="tp-step ${count?'':'clear'}" data-jump="${id}"><span class="n">${n}</span><span><b>${label}</b><small>${count ? `${count} ${unit}` : 'nothing waiting'}</small></span></button>`).join('<span class="tp-arrow" aria-hidden="true">→</span>')}</div>
+    <p class="hint tp-why">Every job gets a test patch before it is scheduled. Pick the colours, order 1 gallon of each, book the visit, then tick Client confirmed once they approve: that unlocks the project paint order.</p>`;
+
+  let sec2 = `<section class="tp-sec" id="tpBuy"><div class="tp-sec-h"><h3><span class="n">2</span> Order test patch paint</h3><span class="muted">${buy.length ? `${buy.length} line${buy.length>1?'s':''} · ${fmtH(gal)} gal, soonest patch first` : ''}</span><span class="spacer"></span>
+      ${buy.length?`<button class="btn" id="tpCopy">Copy list for the store</button>${w?`<button class="btn primary" id="tpAll">Mark all ${buy.length} ordered</button>`:''}`:''}</div>
+    ${buy.length ? `<div class="tablewrap"><table class="tp-buy"><thead><tr><th>Paint</th><th>For</th><th>Needed for</th>${w?'<th></th>':''}</tr></thead><tbody>
+      ${buy.map(({p,r})=>`<tr><td>${lineLabel(p)}${p.details?`<div class="muted">${esc(p.details)}</div>`:''}</td>
+        <td><a href="#" data-openjob="${r.j.id}">${esc(r.j.clientName)}</a></td>
+        <td class="nw ${soon(r)?'soon':''}">${needBy(r)}</td>
+        ${w?`<td class="num"><button class="btn sm primary" data-tpord="${p.id}">Ordered</button></td>`:''}</tr>`).join('')}
+      </tbody></table></div>` : `<div class="tp-ok">Nothing to order right now.</div>`}
+  </section>`;
+
+  let sec1 = `<section class="tp-sec" id="tpColour"><div class="tp-sec-h"><h3><span class="n">1</span> Pick colours</h3><span class="muted">Paint can only be ordered once the colour is known</span></div>
+    ${needColour.length||noLines.length ? `<div class="tablewrap"><table><tbody>
+      ${needColour.map(r=>`<tr><td><a href="#" data-openjob="${r.j.id}"><b>${esc(r.j.clientName)}</b></a><div class="muted">${needBy(r)}</div></td>
+        <td>${r.noColour.map(p=>`<div>${[p.product,p.gloss].filter(Boolean).length ? esc([p.product,p.gloss].filter(Boolean).join(' '))+' <span class="chip bad">colour not picked</span>' : '<span class="muted">Blank paint line: no product or colour entered</span>'} <span class="muted">${esc(p.details||'')}</span></div>`).join('')}</td>
+        <td class="num">${w?`<button class="btn sm primary" data-tpcolour="${r.j.id}:${r.noColour[0].id}">Enter colour</button>`:''}</td></tr>`).join('')}
+      </tbody></table></div>` : ''}
+    ${noLines.length ? `<details class="fold" ${needColour.length?'':'open'}><summary><b>${noLines.length} job${noLines.length>1?'s have':' has'} no test patch paint listed</b> <span class="muted">add a line per product and colour from SIMON's Math page</span></summary>
+      <div class="tp-chips">${noLines.map(r=>`<span class="tp-chip"><a href="#" data-openjob="${r.j.id}">${esc(r.j.clientName)}</a>${w?`<button class="btn sm" data-tpaddline="${r.j.id}" title="Add a paint line">+ Paint</button>`:''}</span>`).join('')}</div></details>` : ''}
+    ${!needColour.length && !noLines.length ? `<div class="tp-ok">Every test patch has its colours.</div>` : ''}
+  </section>`;
+  html += sec1 + sec2;
+
+  // Step 3: appointments
+  const apptRow = r => {
+    const t = r.next, meta = [t.address, t.numTests?`${t.numTests} test${String(t.numTests)==='1'?'':'s'}`:'', t.areas, t.whereText?'on '+t.whereText:'', t.withPw?'with pressure wash visit':''].filter(Boolean).join(' · ');
+    return `<div class="tp-appt ${soon(r)?'soon':''}"><div class="tp-date">${r.date?esc(r.date):'<span class="muted">No date</span>'}</div>
+      <div class="tp-main"><a href="#" data-openjob="${r.j.id}"><b>${esc(r.j.clientName)}</b></a> ${paintState(r)}
+        ${meta?`<div class="muted">${esc(meta)}</div>`:''}${t.notes?`<div class="hint">${esc(t.notes)}</div>`:''}</div>
+      <div class="tp-acts"><label class="chk"><input type="checkbox" data-tpdone="${t.id}" ${t.done?'checked':''}> Patch done</label>
+        <label class="chk"><input type="checkbox" data-tpconf="${t.id}" ${t.clientConfirmed?'checked':''}> Client confirmed</label></div></div>`;
+  };
+  html += `<section class="tp-sec" id="tpBook"><div class="tp-sec-h"><h3><span class="n">3</span> Book &amp; do the patch</h3><span class="muted">${booked.length} booked · ${unbooked.length} not booked</span></div>
+    ${booked.filter(r=>!r.next.done).map(apptRow).join('') || '<div class="tp-ok">No open appointments.</div>'}
+    ${unbooked.length?`<details class="fold" ${booked.filter(r=>!r.next.done).length?'':'open'}><summary><b>Not booked yet</b> <span class="muted">${unbooked.length} job${unbooked.length>1?'s':''}, soonest start first</span></summary>
+      <div class="tablewrap"><table><tbody>${unbooked.map(r=>`<tr><td><a href="#" data-openjob="${r.j.id}"><b>${esc(r.j.clientName)}</b></a></td>
+        <td class="muted nw">${esc(short(r.j.status))} · ${esc(short(r.j.timeline)||'no timeline')}${r.j.startNote?' · Start '+esc(r.j.startNote):''}</td><td>${paintState(r)}</td>
+        <td class="num">${w?`<button class="btn sm primary" data-book="${r.j.id}">Book</button>`:''}</td></tr>`).join('')}</tbody></table></div></details>`:''}
+  </section>`;
+
+  // Step 4: waiting on the client
+  html += `<section class="tp-sec" id="tpConfirm"><div class="tp-sec-h"><h3><span class="n">4</span> Client confirms colour</h3><span class="muted">Ticking Client confirmed moves the job on and puts its project paint under Project paint</span></div>
+    ${waitConfirm.map(apptRow).join('') || '<div class="tp-ok">No one waiting to confirm.</div>'}</section>`;
+
+  $('#main').innerHTML = html;
+  const m = $('#main');
+  m.querySelectorAll('[data-shopmode]').forEach(b=>b.onclick=()=>{ ui.shop=b.dataset.shopmode; shopSel.clear(); renderShop(); });
+  m.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{ const t=$('#'+b.dataset.jump); if(t){ const d=t.querySelector('details'); t.scrollIntoView({block:'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); } });
+  m.querySelectorAll('[data-openjob]').forEach(a=>a.onclick=e=>{ e.preventDefault(); openJob(+a.dataset.openjob); });
+  m.querySelectorAll('[data-tpord]').forEach(b=>b.onclick=()=>{ const p=S.paintOrders.find(x=>x.id===+b.dataset.tpord); if(p) markTpOrdered([p]); });
+  if($('#tpAll')) $('#tpAll').onclick = async()=>{ if(await ask(`Mark all ${buy.length} lines (${fmtH(gal)} gal) as ordered?`,{ok:'Mark ordered'})) markTpOrdered(buy.map(x=>x.p)); };
+  if($('#tpCopy')) $('#tpCopy').onclick = async()=>{
+    const txt = `Test patch paint order, ${shortDate()}\n` + buy.map(({p,r})=>`- ${p.tpGal||1} gal ${[p.product,p.gloss].filter(Boolean).join(' ')}: ${[p.colorName,p.colorNum].filter(Boolean).join(' ')} (${r.j.clientName}${r.date?', patch '+r.date:''})${p.details?' - '+p.details:''}`).join('\n');
+    try{ await navigator.clipboard.writeText(txt); toast(`Copied ${buy.length} line${buy.length>1?'s':''}. Paste into a text or email to the store.`); }catch(e){ toast('Copying was blocked in this view.'); }
+  };
+  m.querySelectorAll('[data-tpcolour]').forEach(b=>b.onclick=()=>{ const [jid,pid]=b.dataset.tpcolour.split(':'); openJob(+jid); highlightTarget(`[data-po="${pid}"] [data-p="colorName"]`); });
+  m.querySelectorAll('[data-tpaddline]').forEach(b=>b.onclick=()=>{ openJob(+b.dataset.tpaddline); setTimeout(()=>$('#addPo')?.click(), 60); });
+  m.querySelectorAll('[data-book]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); openJob(+b.dataset.book); $('#addTp')?.click(); });
+  m.querySelectorAll('[data-tpdone],[data-tpconf]').forEach(cb=>{
+    cb.disabled = !w;
+    cb.onchange = ()=>{
+      const t = S.testPatches.find(x=>x.id===+(cb.dataset.tpdone||cb.dataset.tpconf)); if(!t) return;
+      const j = S.jobs.find(x=>x.id===t.jobId);
+      const lower = st => TP.indexOf(j?.tpStatus) < TP.indexOf(st);
+      if(cb.dataset.tpdone){
+        if(cb.checked) applyChanges([['testPatches',t,{done:true}]].concat(j && lower('3. TP Completed')?[['jobs',j,{tpStatus:'3. TP Completed'}]]:[]),'Test patch marked done. Next: the client confirms the colour.');
+        else applyChanges([['testPatches',t,{done:false}]],'Test patch marked not done.');
+      } else {
+        if(cb.checked) applyChanges([['testPatches',t,{clientConfirmed:true, done:true, contactStatus:'4. TP Approved'}]].concat(j?[['jobs',j,{tpStatus:'4. TP Approved'}]]:[]),'Colour confirmed. Its project paint now shows under Project paint.');
+        else applyChanges([['testPatches',t,{clientConfirmed:false}]],'Client confirmation removed.');
+      }
+    };
+  });
+}
+
 function renderShop(){
+  if(ui.shop==='tp') return renderTP();
   const lines = shopLines();
   for(const id of [...shopSel]) if(!lines.some(l=>l.p.id===id)) shopSel.delete(id);
   const gal = lines.reduce((s,l)=>s+num(l.qty),0);
