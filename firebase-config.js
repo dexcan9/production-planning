@@ -1,9 +1,10 @@
-// Paste your Firebase web app config here (Firebase console > Project settings > Your apps).
-// These values are not secret: they only say which Firebase project to use. Your data is protected by
-// the sign-in and the Firestore rules, not by hiding this file.
+// Firebase web app config. These values are not secret: they only say which Firebase project to use.
+// The data is protected by the sign-in and the Firestore rules.
 export const firebaseConfig = {
-  apiKey: "PASTE_API_KEY",
-  authDomain: "PASTE_PROJECT_ID.firebaseapp.com",
-  projectId: "PASTE_PROJECT_ID",
-  appId: "PASTE_APP_ID"
+  apiKey: "AIzaSyDvUHqiWB8JuBDz9C5rHDrUFvFLzaHXlaQ",
+  authDomain: "production-planning-b3efe.firebaseapp.com",
+  projectId: "production-planning-b3efe",
+  storageBucket: "production-planning-b3efe.firebasestorage.app",
+  messagingSenderId: "987346924967",
+  appId: "1:987346924967:web:8fffb5a52c1b9a14e5b282"
 };
