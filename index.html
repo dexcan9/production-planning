@@ -340,7 +340,10 @@ td.soon,.tp-appt.soon .tp-date{color:var(--bad);font-weight:700}
 @keyframes hlp{50%{outline-color:#ffd47a}}
 @media (prefers-reduced-motion: reduce){.hl{animation:none}}
 .tab .n,.mnav .n{width:24px;box-sizing:border-box;text-align:center}
-.n.zero{visibility:hidden} /* keeps the tabs in the same place when there is nothing to fix */
+.tab .n.zero,.mnav .n.zero{display:none}
+/* no badge: the label sits centred, and the tab keeps the same width (badge 24px + 5px gap) so tabs stay in place */
+.tab:has(.n.zero){padding-left:25.5px;padding-right:25.5px}
+  .mnav button:has(.n.zero){padding-left:23.5px;padding-right:23.5px}
 .tab .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;line-height:18px}
 .pct .grid input{width:100%;min-width:0;box-sizing:border-box}
 .pct{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
