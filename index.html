@@ -40,7 +40,7 @@ button.stat:hover{border-color:var(--line)}
 .stat.alertish b{color:var(--bad)}
 .filters{display:flex;gap:8px;padding:10px 16px;flex-wrap:wrap;align-items:center}
 .filters input[type=search]{min-width:200px}
-input[type=text],input[type=search],input[type=number],select,textarea{border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 8px;min-width:0}
+input[type=text],input[type=search],input[type=number],input[type=tel],input[type=email],select,textarea{border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 8px;min-width:0}
 textarea{width:100%;resize:vertical;min-height:54px}
 label.chk{display:inline-flex;gap:6px;align-items:center;cursor:pointer;user-select:none}
 main{padding:0 16px 40px}
@@ -144,6 +144,39 @@ td.nw{white-space:nowrap}
 .stagebar button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .stagebar button:disabled{cursor:default}
 .mnav{display:none}
+.btn.link{border:none;background:none;color:var(--accent);padding:0 4px}
+.cc{background:#faf9f6;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0 6px}
+.cc-top{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.cc-contact{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:13px}
+.cc-contact a{color:var(--accent);text-decoration:none;font-weight:600}
+.cc-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-top:8px;font-size:13px}
+.cc-grid .wide{grid-column:1/-1}
+.cc-grid span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.dnav{position:sticky;top:-4px;z-index:6;background:var(--panel);display:flex;gap:2px;overflow-x:auto;padding:6px 0;margin:0 0 4px;border-bottom:1px solid var(--line)}
+.dnav a{white-space:nowrap;padding:4px 9px;border-radius:999px;font-size:12px;font-weight:600;color:var(--muted);text-decoration:none}
+.dnav a:hover{background:var(--bg);color:var(--ink)}
+#dBody fieldset{scroll-margin-top:44px}
+#dSteps{scroll-margin-top:44px}
+.si{margin-top:5px;font-size:12px;background:#fff;border:1px solid var(--line);border-radius:7px;padding:6px 8px;color:var(--ink)}
+.si-h{font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);margin-bottom:3px}
+.si-row{padding:2px 0}
+.focusbar .si{max-width:520px}
+.log-add{display:flex;gap:8px;align-items:flex-start}
+.log-add textarea{flex:1;min-height:44px}
+.logn{border-left:3px solid var(--accent-soft);padding:4px 0 4px 10px;margin-top:8px}
+.logn .when{font-size:12px;color:var(--muted)}
+.logn .txt{white-space:pre-wrap}
+.ps{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;background:#faf9f6;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px}
+.ps.go{background:var(--warn-soft);border-color:#f0d59a}
+.ps-a{display:flex;gap:6px}
+.pl{padding:8px 10px}
+.pl-row{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.pl-main{flex:1 1 260px;min-width:0;font-weight:600}
+.pl-sub{font-weight:400;font-size:12px;margin-top:2px}
+.pl-acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pl-edit{margin-top:6px}
+.pl-edit>summary{cursor:pointer;color:var(--accent);font-size:12px;font-weight:600}
+.pl-edit[open]>summary{margin-bottom:6px}
 .tp-flow{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap;margin:6px 0 4px}
 .tp-step{display:flex;gap:9px;align-items:center;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 12px;text-align:left;flex:1 1 150px}
 .tp-step .n,.tp-sec h3 .n{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:700;flex:none}
@@ -247,6 +280,9 @@ fieldset:disabled{opacity:.85}
   .todo-jump{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
   .todo-jump button{flex:0 0 auto}
   .tp-arrow{display:none}
+  .cc-grid{grid-template-columns:1fr}
+  .log-add{flex-direction:column}
+  .log-add textarea{width:100%}
   .tp-step{flex:1 1 140px}
   .tp-buy thead{display:none}
   .tp-buy tr{display:grid;grid-template-columns:1fr auto;border-bottom:1px solid var(--line)}
@@ -495,7 +531,7 @@ const LABELS = {clientName:'Client', status:'Stage', season:'Season', timeline:'
   product:'Product', gloss:'Finish', colorName:'Colour', colorNum:'Colour #', details:'Details', simonGal:'SIMON gal', tpGal:'TP gal', projectGal:'Project gal',
   orderedForTp:'Ordered for TP', orderedForProject:'Ordered for project', tpOrderDate:'TP order date', address:'Address', dateTime:'Date / time', numTests:'Tests',
   areas:'Areas', whereText:'Where', paintType:'Paint', withPw:'With PW', notes:'Notes', done:'Done', clientConfirmed:'Client confirmed', contactStatus:'Status',
-  flag:'Underquoted', amount:'Variance $', note:'Variance note'};
+  flag:'Underquoted', amount:'Variance $', note:'Variance note', phone:'Phone', email:'Email'};
 function fmtVal(v){ if(v===true) return 'on'; if(v===false) return 'off'; if(v==null||v==='') return '(blank)'; const t=String(v); return t.length>80? t.slice(0,80)+'…' : t; }
 function logChange(kind, item, before, after){
   if(!LOGGED[kind]) return;
@@ -507,7 +543,7 @@ function logChange(kind, item, before, after){
   else {
     const flagLabel = Object.fromEntries(FLAGS);
     changes = [...new Set([...Object.keys(before),...Object.keys(after)])]
-      .filter(k=>!['sortOrder','id','jobId','client','clientName','season'].includes(k) || (kind==='jobs' && ['clientName','season'].includes(k)))
+      .filter(k=>k!=='log').filter(k=>!['sortOrder','id','jobId','client','clientName','season'].includes(k) || (kind==='jobs' && ['clientName','season'].includes(k)))
       .filter(k=>!(kind==='jobs' && VAR_FIELDS.includes(k)))
       .filter(k=>JSON.stringify(before[k])!==JSON.stringify(after[k]))
       .map(k=>({f:LABELS[k]||flagLabel[k]||k, b:fmtVal(before[k]), a:fmtVal(after[k])}));
@@ -705,7 +741,7 @@ function jobSteps(j){
   const out = [], si = stageIndex(j.status), ext = isExterior(j);
   const pos = S.paintOrders.filter(p=>p.jobId===j.id), tps = S.testPatches.filter(t=>t.jobId===j.id);
   const hot = urgency(j) ? 1 : 2;
-  const add = (pri, text, why, btn) => out.push({pri, text, why, btn, col: !!(btn && btn.col), key: text.replace(/\s*\(.*\)\s*$/,''), target: btn && btn.target});
+  const add = (pri, text, why, btn) => out.push({pri, text, why, btn, col: !!(btn && btn.col), key: text.replace(/\s*\(.*\)\s*$/,''), target: btn && btn.target, info: btn && btn.info});
   const setJ = (patch,msg) => ({run:()=>applyChanges([['jobs',j,patch]], msg), target:`[data-f="${Object.keys(patch)[0]}"]`});
   if(si>=7) return out;
   if(si===6){ // Completed: closeout
@@ -717,13 +753,13 @@ function jobSteps(j){
   // Ready gate: a job at Ready must really be ready
   if(si===4){
     if(j.tpStatus && j.tpStatus!=='4. TP Approved') add(0,'At Ready, but the colour is not confirmed','The crew cannot start until the client confirms the test patch.',{label:'Client confirmed',...setJ({tpStatus:'4. TP Approved'},'Colour marked confirmed.')});
-    if(j.pwStatus==='1. PW Required') add(0,'At Ready, but pressure washing is not scheduled',`Book ${j.pwHrs||'the quoted'} PW hours 5 to 10 days before painting, Monday to Friday.`,{label:'Mark PW scheduled',...setJ({pwStatus:'2. PW Scheduled'},'Pressure washing marked scheduled.')});
-    if(!j.flagProjectPaintOrdered) add(0,'At Ready, but project paint is not ordered','Paint must be ordered and on site before the crew starts.',{label:'Mark paint ordered',run:()=>orderProject(j), target:'[data-f="flagProjectPaintOrdered"]'});
+    if(j.pwStatus==='1. PW Required') add(0,'At Ready, but pressure washing is not scheduled',`Book ${j.pwHrs||'the quoted'} PW hours 5 to 10 days before painting, Monday to Friday.`,{label:'Mark PW scheduled',...setJ({pwStatus:'2. PW Scheduled'},'Pressure washing marked scheduled.'), info:{kind:'pw'}});
+    if(!j.flagProjectPaintOrdered) add(0,'At Ready, but project paint is not ordered','Paint must be ordered and on site before the crew starts.',{label:'Mark paint ordered',run:()=>orderProject(j), target:'#dPaint', info:{kind:'project'}});
   }
   // colours not picked: one step per paint line, naming it
   if(si<6){
     const cols = unpicked(j);
-    for(const p of cols) add(si>=2 || urgency(j) ? 1 : 2, `Colour not picked: ${lineLabel(p)}`, String(p.colorName||'').trim()? `Currently: "${p.colorName}"` : (si>=2? 'Needed before the test patch.' : 'Ask the client when they choose colours.'), {label:'Enter colour', open:true, target:`[data-po="${p.id}"] [data-p="colorName"]`, col:true});
+    for(const p of cols) add(si>=2 || urgency(j) ? 1 : 2, `Colour not picked: ${lineLabel(p)}`, String(p.colorName||'').trim()? `Currently: "${p.colorName}"` : (si>=2? 'Needed before the test patch.' : 'Ask the client when they choose colours.'), {label:'Enter colour', open:true, target:`[data-po="${p.id}"] [data-p="colorName"]`, col:true, info:{kind:'colour', ids:[p.id]}});
     if(!S.paintOrders.some(p=>p.jobId===j.id) && si<=2) add(si>=2?1:2,'No colours recorded yet','Add a paint line for each area and colour once the client chooses.',{label:'Add paint line',run:()=>{ $('#addPo')?.click(); }, inDrawer:true, target:'#addPo', col:true});
   }
   if(si>=2 && si<=4 && !String(j.startNote||'').trim()) add(4,'Add a tentative start date','A note is fine, like "week of June 8" or "after the 22nd".',{label:'Add start note', open:true, target:'[data-f="startNote"]'});
@@ -734,7 +770,7 @@ function jobSteps(j){
   if(si>=1 && si<=4){
     // test patch
     if(j.tpStatus==='1. TP Required' || (!j.tpStatus && si<=2)){
-      if(!tps.length) add(hot,'Book a test patch','No appointment yet.'+(urgency(j)?' This job is urgent, so prep it first.':''),{label:'Add appointment',run:()=>{ $('#addTp')?.click(); }, inDrawer:true, target:'#addTp'});
+      if(!tps.length) add(hot,'Book a test patch','No appointment yet.'+(urgency(j)?' This job is urgent, so prep it first.':''),{label:'Add appointment',run:()=>{ $('#addTp')?.click(); }, inDrawer:true, target:'#addTp', info:{kind:'book'}});
       else if(!tps.some(t=>t.dateTime && t.dateTime!=='TBD')) add(hot,'Set a date for the test patch','The appointment has no date yet.',{label:'Open job',open:true,target:`[data-tp="${tps[0].id}"] [data-t="dateTime"]`});
       else add(hot,'Mark the test patch scheduled','An appointment has a date.',{label:'Mark scheduled',...setJ({tpStatus:'2. TP Scheduled'},'Test patch marked scheduled.')});
     }
@@ -742,14 +778,14 @@ function jobSteps(j){
     if(j.tpStatus==='3. TP Completed') add(hot,'Get the client to confirm the colour','The readiness clock starts when the client confirms.',{label:'Client confirmed',...setJ({tpStatus:'4. TP Approved'},'Colour marked confirmed.')});
     // test patch paint
     const tpNeed = pos.filter(p=>!p.orderedForTp && num(p.tpGal)>0);
-    if(['1. TP Required','2. TP Scheduled'].includes(j.tpStatus) && tpNeed.length) add(hot,`Order test patch paint (${tpNeed.length} colour${tpNeed.length>1?'s':''})`,tpNeed.map(p=>[p.product,p.colorName].filter(Boolean).join(' ')).join(', '),{label:'Mark ordered',run:()=>applyChanges([...tpNeed.map(p=>['paintOrders',p,{orderedForTp:true,tpOrderDate:shortDate()}]),['jobs',j,{flagTpPaintOrdered:true}]],'Test patch paint marked ordered.'), target:`[data-po="${tpNeed[0].id}"] [data-p="orderedForTp"]`});
+    if(['1. TP Required','2. TP Scheduled'].includes(j.tpStatus) && tpNeed.length) add(hot,`Order test patch paint (${tpNeed.length} colour${tpNeed.length>1?'s':''})`,tpNeed.map(p=>[p.product,p.colorName].filter(Boolean).join(' ')).join(', '),{label:'Mark ordered',run:()=>applyChanges([...tpNeed.map(p=>['paintOrders',p,{orderedForTp:true,tpOrderDate:shortDate()}]),['jobs',j,{flagTpPaintOrdered:true}]],'Test patch paint marked ordered.'), target:'#dPaint', info:{kind:'tp', ids:tpNeed.map(p=>p.id)}});
     // project paint once colour is confirmed
     if(j.tpStatus==='4. TP Approved' && !j.flagProjectPaintOrdered && si<4){
       const gal = pos.reduce((s,p)=>s+(String(p.projectGal??'').trim()!==''? num(p.projectGal) : num(suggestedProjectGal(p.simonGal))),0);
-      add(hot,'Colour confirmed: order project paint', pos.length? `About ${fmtH(gal)} gal across ${pos.length} line${pos.length>1?'s':''}. Must be on site before the crew starts.` : 'Add the paint lines first.',{label:'Mark paint ordered',run:()=>orderProject(j), target:'[data-f="flagProjectPaintOrdered"]'});
+      add(hot,'Colour confirmed: order project paint', pos.length? `About ${fmtH(gal)} gal across ${pos.length} line${pos.length>1?'s':''}. Must be on site before the crew starts.` : 'Add the paint lines first.',{label:'Mark paint ordered',run:()=>orderProject(j), target:'#dPaint', info:{kind:'project'}});
     }
     // pressure washing
-    if(ext && j.pwStatus==='1. PW Required' && si>=2 && si<4) add(hot,'Schedule pressure washing',`${j.pwHrs||'?'} h quoted. Book it 5 to 10 days before painting, Monday to Friday preferred.`,{label:'Mark scheduled',...setJ({pwStatus:'2. PW Scheduled'},'Pressure washing marked scheduled.')});
+    if(ext && j.pwStatus==='1. PW Required' && si>=2 && si<4) add(hot,'Schedule pressure washing',`${j.pwHrs||'?'} h quoted. Book it 5 to 10 days before painting, Monday to Friday preferred.`,{label:'Mark scheduled',...setJ({pwStatus:'2. PW Scheduled'},'Pressure washing marked scheduled.'), info:{kind:'pw'}});
     if(j.pwStatus==='2. PW Scheduled' && si>=3) add(hot,'Pressure washing booked: mark it done after the visit','',{label:'Mark completed',...setJ({pwStatus:'3. PW Completed'},'Pressure washing marked completed.')});
     // prep checklist
     if(si>=2 && !j.flagHazardAnalysis) add(2,'Do the hazard analysis',(j.specialConditions||'').match(/ladder|roof|anchor|hard/i)?'Special conditions: '+j.specialConditions.slice(0,90):'',{label:'Mark done',...setJ({flagHazardAnalysis:true},'Hazard analysis marked done.')});
@@ -769,12 +805,44 @@ function jobSteps(j){
   if(si===4 && !out.some(x=>x.pri===0) && j.inSchedule) add(2,'Ready and scheduled: move to Completed after the job','',{label:'Mark completed',...setJ({status:'7. Completed'},'Moved to Completed.')});
   return out.sort((a,b)=>a.pri-b.pri);
 }
+function projQty(p){ const set = String(p.projectGal??'').trim()!==''; return {q: set ? p.projectGal : String(suggestedProjectGal(p.simonGal)), suggested: !set}; }
+function paintName(p){ return [p.product,p.gloss].filter(Boolean).join(' ') || 'Paint'; }
+function colourName(p){ return [p.colorName,p.colorNum].filter(Boolean).join(' '); }
+function clientAddress(j){ return String(j.address||'').trim() || (S.testPatches.find(t=>t.jobId===j.id && String(t.address||'').trim())||{}).address || ''; }
+function stepInfoHTML(j, info){
+  if(!info) return '';
+  const pos = S.paintOrders.filter(p=>p.jobId===j.id);
+  const row = (q, p, extra='') => `<div class="si-row"><b>${esc(q)} gal</b> ${esc(paintName(p))}${colourName(p)?` · <span class="tp-col">${esc(colourName(p))}</span>`:' · <span class="chip bad">colour not picked</span>'}${p.details?` <span class="muted">· ${esc(p.details)}</span>`:''}${extra}</div>`;
+  if(info.kind==='project'){
+    const ls = pos.filter(p=>!p.orderedForProject && num(projQty(p).q)>0);
+    if(!pos.length) return '<div class="si">No paint lines yet. Add them from SIMON\'s Math page.</div>';
+    if(!ls.length) return '<div class="si">Nothing left to order: every line is ordered or 0 gal.</div>';
+    const tot = ls.reduce((s,p)=>s+num(projQty(p).q),0);
+    return `<div class="si"><div class="si-h">To order for the project · ${fmtH(tot)} gal</div>${ls.map(p=>{ const {q,suggested}=projQty(p); return row(q,p, suggested?` <span class="chip" title="30% of SIMON's ${esc(p.simonGal)} gal, less the test patch gallon">suggested</span>`:''); }).join('')}</div>`;
+  }
+  if(info.kind==='tp'){
+    const ls = pos.filter(p=>(info.ids||[]).includes(p.id));
+    return `<div class="si"><div class="si-h">To order for the test patch</div>${ls.map(p=>row(p.tpGal||'1',p)).join('')}</div>`;
+  }
+  if(info.kind==='colour'){
+    const p = pos.find(x=>(info.ids||[]).includes(x.id)); if(!p) return '';
+    return `<div class="si">${esc(paintName(p))}${p.details?' · '+esc(p.details):''}${p.simonGal?` · SIMON ${esc(p.simonGal)} gal`:''}</div>`;
+  }
+  if(info.kind==='pw'){
+    return `<div class="si">${esc(j.pwHrs||'?')} h quoted${j.startNote?` · tentative start ${esc(j.startNote)}`:''}${clientAddress(j)?` · ${esc(clientAddress(j))}`:''}</div>`;
+  }
+  if(info.kind==='book'){
+    const cs = pos.filter(p=>colourName(p)).map(p=>`${paintName(p)} ${colourName(p)}`);
+    return `<div class="si">${clientAddress(j)?esc(clientAddress(j))+' · ':''}${j.phone?esc(j.phone)+' · ':''}${cs.length?'Colours: '+esc(cs.join(', ')):'No colours recorded yet'}</div>`;
+  }
+  return '';
+}
 function orderProject(j){
   const pos = S.paintOrders.filter(p=>p.jobId===j.id && !p.orderedForProject);
   applyChanges([...pos.map(p=>['paintOrders',p,{orderedForProject:true}]),['jobs',j,{flagProjectPaintOrdered:true}]],'Project paint marked ordered.');
 }
 function stepsHTML(steps, j, max=99, all=steps){
-  const li = (st)=>{ const i = all.indexOf(st); return `<li class="pri${st.pri} go" data-go="${j.id}:${i}" tabindex="0" role="button" title="Open and go to this item"><div class="t">${esc(st.text)}${st.why?`<small>${esc(st.why)}</small>`:''}</div>${st.btn && (writeOK()||st.btn.open)?`<button class="btn sm ${st.pri===0?'primary':''}" data-step="${j.id}:${i}">${esc(st.btn.label)}</button>`:''}</li>`; };
+  const li = (st)=>{ const i = all.indexOf(st); return `<li class="pri${st.pri} go" data-go="${j.id}:${i}" tabindex="0" role="button" title="Open and go to this item"><div class="t">${esc(st.text)}${st.why?`<small>${esc(st.why)}</small>`:''}${stepInfoHTML(j, st.info)}</div>${st.btn && (writeOK()||st.btn.open)?`<button class="btn sm ${st.pri===0?'primary':''}" data-step="${j.id}:${i}">${esc(st.btn.label)}</button>`:''}</li>`; };
   const top = steps.slice(0,max).map(li).join(''), rest = steps.slice(max).map(li).join('');
   return `<ul class="steps">${top}</ul>${rest?`<details class="more"><summary>${steps.length-max} more step${steps.length-max>1?'s':''}</summary><ul class="steps">${rest}</ul></details>`:''}`;
 }
@@ -815,7 +883,8 @@ function showFocus(jump){
   if(st){
     bar.className = 'focusbar';
     const can = writeOK() && st.btn && st.btn.run && !st.btn.inDrawer;
-    bar.innerHTML = `<div class="fb-t"><span class="fb-k">To do</span> ${esc(st.text)}${st.why?`<small>${esc(st.why)}</small>`:''}<small class="fb-h">${can ? 'Use the highlighted field below, or Mark complete.' : 'Fill in the highlighted field below. This ticks off on its own when done.'}</small></div>
+    const jj = S.jobs.find(x=>x.id===f.jobId);
+    bar.innerHTML = `<div class="fb-t"><span class="fb-k">To do</span> ${esc(st.text)}${st.why?`<small>${esc(st.why)}</small>`:''}${stepInfoHTML(jj, st.info)}<small class="fb-h">${can ? 'Use the highlighted field below, or Mark complete.' : 'Fill in the highlighted field below. This ticks off on its own when done.'}</small></div>
       <div class="fb-a">${can?`<button class="btn primary sm" id="fbDone">Mark complete</button>`:''}<button class="btn sm" id="fbSkip">Skip</button></div>`;
     if(can) $('#fbDone').onclick = ()=>{ st.btn.run(); };
     $('#fbSkip').onclick = ()=>nextStep();
@@ -841,6 +910,7 @@ function highlightTarget(sel){
   document.querySelectorAll('.hl').forEach(e=>e.classList.remove('hl'));
   if(!sel) return;
   const el = $('#dBody').querySelector(sel); if(!el) return;
+  let d = el.closest('details'); while(d){ d.open = true; d = d.parentElement && d.parentElement.closest('details'); }
   const box = el.closest('.field, label.chk, .sub') || el;
   box.classList.add('hl');
   setTimeout(()=>{ box.scrollIntoView({block:'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); if(el.matches('input,select,textarea')) el.focus({preventScroll:true}); }, 230);
@@ -889,7 +959,7 @@ function filteredJobs(season){
     .filter(j=>!ui.tl || j.timeline===ui.tl)
     .filter(j=>!ui.type || types(j).includes(ui.type))
     .filter(j=>!ui.hideDone || !isDone(j))
-    .filter(j=>!q || [j.clientName,j.specialConditions,j.confirmedDates,j.startNote,j.jobType,j.simonRef].join(' ').toLowerCase().includes(q))
+    .filter(j=>!q || [j.clientName,j.specialConditions,j.confirmedDates,j.startNote,j.jobType,j.simonRef,j.address,j.phone,j.email].join(' ').toLowerCase().includes(q))
     .sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0));
 }
 
@@ -1125,16 +1195,44 @@ function openJob(id){
   const iss = readyIssues(j);
   const si = stageIndex(j.status);
   $('#dBody').innerHTML = `<div class="stagebar" role="group" aria-label="Stage">${STAGES.map((st,i)=>`<button type="button" data-setstage="${esc(st)}" class="${i===si?'on':i<si?'past':''}" ${writeOK()?'':'disabled'} aria-pressed="${i===si}">${esc(short(st))}</button>`).join('')}</div>
+  <div id="ccard">${clientCardHTML(j)}</div>
+  <nav class="dnav" aria-label="Sections">${[['dSteps','Next steps'],['dLog','Log'],['dPaint','Paint'],['dTp','Test patch'],['dPrep','Prep'],['dDetails','Details'],['dPay','Payment'],['dHist','History']].map(([id,l])=>`<a href="#${id}" data-dnav="${id}">${l}</a>`).join('')}</nav>
   <div id="focusbar"></div>
-  ${(()=>{ const st=jobSteps(j); return st.length?`<div class="nextbox"><b>Next steps</b>${stepsHTML(st,j)}</div>`:''; })()}
-  <fieldset><legend>Job</legend><div class="grid">
+  <div id="dSteps">${(()=>{ const st=jobSteps(j); return st.length?`<div class="nextbox"><b>Next steps</b>${stepsHTML(st,j)}</div>`:'<div class="tp-ok">Nothing waiting on this job.</div>'; })()}</div>
+
+  <fieldset id="dLog"><legend>Client log</legend>
+    <div class="log-add"><textarea id="logText" rows="2" placeholder="Call notes, what the client said, decisions… (Ctrl+Enter to add)"></textarea><button class="btn primary" id="logAdd">Add note</button></div>
+    <div id="logList">${logHTML(j)}</div></fieldset>
+
+  <fieldset id="dPaint"><legend>Paint</legend>
+    ${paintSummaryHTML(j, pos)}
+    <div id="poList">${pos.map(poForm).join('')}</div>
+    <button class="btn sm" id="addPo" style="margin-top:8px">+ Paint line</button>
+    <div class="checks" style="margin-top:10px">${FLAGS.slice(2,4).map(flagBox(j)).join('')}</div></fieldset>
+
+  <fieldset id="dTp"><legend>Test patch</legend>
+    <div class="grid"><label class="field"><span>Test patch status</span>${sel('tpStatus',TP,j.tpStatus)}</label></div>
+    <div id="tpList">${tps.map(tpForm).join('')}</div>
+    <button class="btn sm" id="addTp" style="margin-top:8px">+ Test patch</button></fieldset>
+
+  <fieldset id="dPrep"><legend>Prep</legend><div class="grid">
+    <label class="field"><span>Pressure washing</span>${sel('pwStatus',PW,j.pwStatus)}</label>
+    <label class="field"><span>PW hours</span><input type="text" data-f="pwHrs" value="${esc(j.pwHrs)}"></label>
+    <div class="full hint">Pressure washing happens 5 to 10 days before exterior painting, Monday to Friday preferred.</div>
+  </div>
+  <div class="checks" style="margin-top:10px">${FLAGS.slice(0,2).map(flagBox(j)).join('')}</div></fieldset>
+
+  <fieldset id="dDetails"><legend>Client and job details</legend><div class="grid">
     <label class="field full"><span>Client name (as in SIMON)</span><input type="text" data-f="clientName" value="${esc(j.clientName)}"></label>
+    <label class="field full"><span>Address</span><input type="text" data-f="address" value="${esc(j.address||'')}" placeholder="${esc(clientAddress(j)||'Street, town')}"></label>
+    <label class="field"><span>Phone</span><input type="tel" data-f="phone" value="${esc(j.phone||'')}"></label>
+    <label class="field"><span>Email</span><input type="email" data-f="email" value="${esc(j.email||'')}"></label>
     <label class="field"><span>Stage</span>${sel('status',STAGES,j.status,false)}</label>
     <label class="field"><span>Season</span><input type="number" data-f="season" value="${esc(j.season)}"></label>
     <label class="field"><span>Timeline</span>${sel('timeline',TIMELINES,j.timeline)}</label>
     <label class="field"><span>Category</span>${sel('category',CATEGORIES,j.category)}</label>
     <div class="full hint" id="catHint">${esc(CAT_HINT[j.category]||'')}</div>
-    <label class="field"><span>Quoted hours</span><input type="number" step="0.25" data-f="hrs" value="${esc(j.hrs)}"></label>
+    <label class="field"><span>Quoted hours (SIMON)</span><input type="number" step="0.25" data-f="hrs" value="${esc(j.hrs)}"></label>
     <label class="field"><span>SIMON ref</span><input type="text" data-f="simonRef" value="${esc(j.simonRef)}"></label>
     <div class="field full"><span>Job type</span><div style="display:flex;gap:12px;flex-wrap:wrap">${TYPES.map(t=>`<label class="chk"><input type="checkbox" data-type="${t}" ${types(j).includes(t)?'checked':''}> ${t}</label>`).join('')}</div></div>
     <label class="field full"><span>Tentative start (note)</span><input type="text" data-f="startNote" value="${esc(j.startNote||'')}" placeholder="e.g. June 9, week of June 8, after the 22nd"></label>
@@ -1142,39 +1240,19 @@ function openJob(id){
     <label class="field full"><span>Special conditions</span><textarea data-f="specialConditions" rows="3">${esc(j.specialConditions)}</textarea></label>
   </div></fieldset>
 
-  <fieldset><legend>Prep</legend><div class="grid">
-    <label class="field"><span>Pressure washing</span>${sel('pwStatus',PW,j.pwStatus)}</label>
-    <label class="field"><span>PW hours</span><input type="text" data-f="pwHrs" value="${esc(j.pwHrs)}"></label>
-    <div class="full hint">Pressure washing happens 5 to 10 days before exterior painting, Monday to Friday preferred.</div>
-    <label class="field"><span>Test patch</span>${sel('tpStatus',TP,j.tpStatus)}</label>
-  </div>
-  <div class="checks" style="margin-top:10px">${FLAGS.slice(0,2).map(flagBox(j)).join('')}</div></fieldset>
-
-  <fieldset><legend>Paint</legend>
-  <div class="checks">${FLAGS.slice(2,4).map(flagBox(j)).join('')}</div>
-  <div id="poList">${pos.map(poForm).join('')}</div>
-  <button class="btn sm" id="addPo" style="margin-top:8px">+ Paint line</button></fieldset>
-
-  <fieldset><legend>Test patch appointments</legend>
-  <div id="tpList">${tps.map(tpForm).join('')}</div>
-  <button class="btn sm" id="addTp" style="margin-top:8px">+ Test patch</button></fieldset>
-
-  <fieldset><legend>Payment, payroll and schedule</legend>
+  <fieldset id="dPay"><legend>Payment, payroll and schedule</legend>
   <div class="checks">${FLAGS.slice(4).map(flagBox(j)).join('')}</div></fieldset>
-
   ${(me.isOwner||me.canEdit||j.quotingVarianceFlag)?`<fieldset id="varSet" ${me.isOwner?'':'disabled'}><legend>Quoting variance (owner only, by closeout)</legend><div class="grid">
     <label class="chk full"><input type="checkbox" data-f="quotingVarianceFlag" ${j.quotingVarianceFlag?'checked':''}> Job was underquoted</label>
     <label class="field"><span>Variance ($)</span><input type="number" step="0.01" data-f="quotingVarianceAmount" value="${j.quotingVarianceAmount??''}"></label>
     <label class="field full"><span>Note</span><input type="text" data-f="quotingVarianceNote" value="${esc(j.quotingVarianceNote)}"></label>
   </div></fieldset>`:''}
-
-  <fieldset><legend>History</legend><div class="hist" id="hist"></div></fieldset>
-
+  <fieldset id="dHist"><legend>Change history</legend><details class="fold"><summary>Show what changed and who changed it</summary><div class="hist" id="hist"></div></details></fieldset>
   <div style="margin-top:22px;display:flex;justify-content:space-between"><span class="hint">Job #${j.id}</span><button class="btn danger" id="delJob">Delete job</button></div>`;
   wireDrawer(j);
   if(!writeOK()){
     $('#dBody').querySelectorAll('input,select,textarea').forEach(el=>el.disabled=true);
-    $('#dBody').querySelectorAll('#addPo,#addTp,#delJob,[data-delpo],[data-deltp],[data-usesugg]').forEach(el=>el.style.display='none');
+    $('#dBody').querySelectorAll('#addPo,#addTp,#delJob,[data-delpo],[data-deltp],[data-usesugg],.log-add').forEach(el=>el.style.display='none');
   }
   renderHistory(j.id);
   $('#dBody').querySelectorAll('[data-setstage]').forEach(b=>b.onclick=()=>{
@@ -1188,30 +1266,80 @@ function openJob(id){
   showFocus(fresh);
   $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); $('#drawer').setAttribute('aria-hidden','false');
 }
+function clientCardHTML(j){
+  const addr = clientAddress(j);
+  const pos = S.paintOrders.filter(p=>p.jobId===j.id);
+  const tpApproved = j.tpStatus==='4. TP Approved';
+  const chips = [];
+  chips.push(tpApproved ? '<span class="chip ok">Colour confirmed</span>' : `<span class="chip warn">${esc(short(j.tpStatus)||'Test patch not set')}</span>`);
+  const unp = unpicked(j).length; if(unp) chips.push(`<span class="chip bad">${unp} colour${unp>1?'s':''} not picked</span>`);
+  if(j.pwStatus && j.pwStatus!=='0. No PW Req') chips.push(`<span class="chip ${j.pwStatus==='3. PW Completed'?'ok':j.pwStatus==='2. PW Scheduled'?'info':'warn'}">${esc(short(j.pwStatus))}${j.pwHrs?' · '+esc(j.pwHrs)+' h':''}</span>`);
+  if(pos.length) chips.push(pos.every(p=>p.orderedForProject)||j.flagProjectPaintOrdered ? '<span class="chip ok">Project paint ordered</span>' : `<span class="chip ${tpApproved?'bad':''}">Project paint not ordered</span>`);
+  chips.push(j.inSchedule ? '<span class="chip ok">In SIMON schedule</span>' : '<span class="chip">Not in SIMON schedule</span>');
+  if(stageIndex(j.status)>=6) chips.push(j.flagFinalPayment ? '<span class="chip ok">Paid</span>' : '<span class="chip bad">Final payment due</span>');
+  const contact = [
+    addr ? `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}" target="_blank" rel="noopener">📍 ${esc(addr)}</a>` : '',
+    j.phone ? `<a href="tel:${esc(String(j.phone).replace(/[^\d+]/g,''))}">📞 ${esc(j.phone)}</a>` : '',
+    j.email ? `<a href="mailto:${esc(j.email)}">✉ ${esc(j.email)}</a>` : ''].filter(Boolean);
+  return `<div class="cc">
+    <div class="cc-top"><b>${fmtH(num(j.hrs))} h</b> · ${esc(j.jobType||'type not set')} · <span class="chip" style="background:${TL_COLOR[j.timeline]||'#90a4ae'};color:#fff">${esc(short(j.timeline)||'no timeline')}</span> · ${esc(j.category||'no category')}${j.simonRef?` · SIMON #${esc(j.simonRef)}`:''}</div>
+    <div class="cc-contact">${contact.length ? contact.join('') : `<a href="#dDetails" data-dnav="dDetails" class="muted">+ Add address, phone and email</a>`}</div>
+    <div class="cc-grid">
+      <div><span>Tentative start</span>${esc(j.startNote||'—')}</div>
+      <div><span>Client date notes</span>${esc(j.confirmedDates||'—')}</div>
+      <div class="wide"><span>Special conditions</span>${esc(j.specialConditions||'—')}</div>
+    </div>
+    <div class="chips">${chips.join('')}</div></div>`;
+}
+function paintSummaryHTML(j, pos){
+  if(!pos.length) return '<div class="hint">No paint lines yet. Add one per product and colour from SIMON\'s Math page.</div>';
+  const open = pos.filter(p=>!p.orderedForProject && num(projQty(p).q)>0);
+  const tot = open.reduce((s,p)=>s+num(projQty(p).q),0);
+  const tpApproved = j.tpStatus==='4. TP Approved';
+  if(!open.length) return '<div class="tp-ok">All project paint is ordered.</div>';
+  return `<div class="ps ${tpApproved?'go':''}"><div><b>Project paint to order: ${fmtH(tot)} gal</b> across ${open.length} line${open.length>1?'s':''}
+    <div class="hint">${tpApproved ? 'The colour is confirmed: order it now so it is on site before the crew starts.' : 'Order once the client confirms the colour at the test patch.'}</div></div>
+    ${writeOK()?`<div class="ps-a"><button class="btn sm" id="copyProj">Copy order</button><button class="btn sm ${tpApproved?'primary':''}" id="orderProj">Mark all ordered</button></div>`:''}</div>`;
+}
+function logHTML(j){
+  const ls = j.log || [];
+  if(!ls.length) return '<div class="hint">No notes yet.</div>';
+  return ls.map((n,i)=>`<div class="logn"><div class="when">${esc(new Date(n.at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))} · ${esc(n.name||'Someone')}${writeOK() && (me.isOwner || n.by===me.id)?` <button class="btn link sm" data-dellog="${i}">Delete</button>`:''}</div><div class="txt">${esc(n.text)}</div></div>`).join('');
+}
+function refreshCard(j){ const c=$('#ccard'); if(c && ui.open===j.id) c.innerHTML = clientCardHTML(j); }
 function flagBox(j){ return ([k,l])=>`<label class="chk"><input type="checkbox" data-f="${k}" ${j[k]?'checked':''}> ${l}</label>` }
 function poForm(p){
-  return `<div class="sub" data-po="${p.id}">
-    <div class="row"><b>${esc(p.colorName||'New paint line')}</b>${colourPicked(p)?'':'<span class="chip bad">Colour not picked</span>'}<span class="spacer"></span><button class="btn sm danger" data-delpo="${p.id}">Remove</button></div>
-    <div class="grid">
+  const {q, suggested} = projQty(p), w = writeOK(), picked = colourPicked(p);
+  const blank = !String(p.product||'').trim() && !String(p.colorName||'').trim();
+  return `<div class="sub pl" data-po="${p.id}">
+    <div class="pl-row">
+      <div class="pl-main"><span data-plname>${esc(paintName(p))}${colourName(p)?` · <span class="tp-col">${esc(colourName(p))}</span>`:''}</span>${picked?'':' <span class="chip bad">Colour not picked</span>'}
+        <div class="muted pl-sub">SIMON ${esc(p.simonGal||'?')} gal · Test patch ${esc(p.tpGal||'0')} gal · Project ${esc(q||'?')} gal${suggested&&q!==''?' (suggested)':''}${p.details?' · '+esc(p.details):''}</div></div>
+      <div class="pl-acts">
+        ${num(p.tpGal)>0||p.orderedForTp ? (p.orderedForTp ? `<span class="chip ok" title="Test patch paint">TP ordered${p.tpOrderDate&&p.tpOrderDate!=='-'?' '+esc(p.tpOrderDate):''}</span>` : (w&&picked?`<button class="btn sm" data-qtp="${p.id}">Order TP</button>`:'<span class="chip warn">TP not ordered</span>')) : ''}
+        ${p.orderedForProject ? '<span class="chip ok">Project ordered</span>' : (w&&picked?`<button class="btn sm" data-qproj="${p.id}">Project ordered</button>`:'<span class="chip">Project not ordered</span>')}
+      </div></div>
+    <details class="pl-edit" ${blank||!picked?'open':''}><summary>Edit line</summary><div class="grid">
       <label class="field"><span>Product</span><input type="text" data-p="product" value="${esc(p.product)}"></label>
-      <label class="field"><span>Finish</span><input type="text" data-p="gloss" value="${esc(p.gloss)}"></label>
+      <label class="field"><span>Finish (sheen)</span><input type="text" data-p="gloss" value="${esc(p.gloss)}"></label>
       <label class="field"><span>Colour name</span><input type="text" data-p="colorName" value="${esc(p.colorName)}"></label>
       <label class="field"><span>Colour #</span><input type="text" data-p="colorNum" value="${esc(p.colorNum)}"></label>
-      <label class="field full"><span>Details</span><input type="text" data-p="details" value="${esc(p.details)}"></label>
+      <label class="field full"><span>Details (area, surface)</span><input type="text" data-p="details" value="${esc(p.details)}"></label>
       <label class="field"><span>SIMON gal (as listed)</span><input type="text" data-p="simonGal" value="${esc(p.simonGal)}"></label>
-      <label class="field"><span>TP gal</span><input type="text" data-p="tpGal" value="${esc(p.tpGal)}"></label>
+      <label class="field"><span>Test patch gal</span><input type="text" data-p="tpGal" value="${esc(p.tpGal)}"></label>
       <label class="field"><span>Project gal to order</span><input type="text" data-p="projectGal" value="${esc(p.projectGal)}"></label>
       <div class="field"><span>Suggested project gal</span><div style="padding:6px 0"><b data-sugg>${esc(suggestedProjectGal(p.simonGal))}</b> <button class="btn sm" data-usesugg>Use</button></div></div>
-      <label class="chk full"><input type="checkbox" data-pick="${p.id}" ${colourPicked(p)?'checked':''}> Colour picked</label>
+      <label class="chk full"><input type="checkbox" data-pick="${p.id}" ${picked?'checked':''}> Colour picked</label>
       <label class="chk"><input type="checkbox" data-p="orderedForTp" ${p.orderedForTp?'checked':''}> Ordered for test patch</label>
       <label class="field"><span>TP order date</span><input type="text" data-p="tpOrderDate" value="${esc(p.tpOrderDate)}"></label>
       <label class="chk"><input type="checkbox" data-p="orderedForProject" ${p.orderedForProject?'checked':''}> Ordered for project</label>
-    </div></div>`;
+      <div class="full" style="text-align:right"><button class="btn sm danger" data-delpo="${p.id}">Remove line</button></div>
+    </div></details></div>`;
 }
 function tpForm(t){
   return `<div class="sub" data-tp="${t.id}">
-    <div class="row"><b>${esc(t.dateTime||'Date TBD')}</b><button class="btn sm danger" data-deltp="${t.id}">Remove</button></div>
-    <div class="grid">
+    <div class="row"><b>${esc(t.dateTime||'Date TBD')}</b><span class="muted">${esc([t.address, t.numTests?t.numTests+' tests':'', t.whereText].filter(Boolean).join(' · '))}</span><span class="spacer"></span>${t.clientConfirmed?'<span class="chip ok">Client confirmed</span>':t.done?'<span class="chip info">Done, awaiting client</span>':''}<button class="btn sm danger" data-deltp="${t.id}">Remove</button></div>
+    <details class="pl-edit" ${t.done&&t.clientConfirmed?'':'open'}><summary>Appointment details</summary><div class="grid">
       <label class="field full"><span>Address</span><input type="text" data-t="address" value="${esc(t.address)}"></label>
       <label class="field"><span>Date / time</span><input type="text" data-t="dateTime" value="${esc(t.dateTime)}"></label>
       <label class="field"><span>Number of tests</span><input type="text" data-t="numTests" value="${esc(t.numTests)}"></label>
@@ -1223,7 +1351,7 @@ function tpForm(t){
       <label class="chk"><input type="checkbox" data-t="done" ${t.done?'checked':''}> Done</label>
       <label class="chk"><input type="checkbox" data-t="clientConfirmed" ${t.clientConfirmed?'checked':''}> Client confirmed colour</label>
       <label class="field full"><span>Notes</span><textarea data-t="notes" rows="2">${esc(t.notes)}</textarea></label>
-    </div></div>`;
+    </div></details></div>`;
 }
 let mainT;
 function soon(){ clearTimeout(mainT); mainT = setTimeout(()=>{renderHeader(); renderMain(); if(ui.focus && ui.open===ui.focus.jobId) showFocus(false);},250); }
@@ -1243,9 +1371,24 @@ function wireDrawer(j){
       if(k==='category') $('#catHint').textContent = CAT_HINT[v]||'';
       if(k==='clientName'){ S.paintOrders.filter(p=>p.jobId===j.id).forEach(p=>put('paintOrders',p,1500)); S.testPatches.filter(t=>t.jobId===j.id).forEach(t=>put('testPatches',t,1500)); }
       if(k==='season'){ S.paintOrders.filter(p=>p.jobId===j.id).forEach(p=>{p.season=v; put('paintOrders',p);}); S.testPatches.filter(t=>t.jobId===j.id).forEach(t=>{t.season=v; put('testPatches',t);}); }
-      put('jobs', j); soon();
+      put('jobs', j); soon(); refreshCard(j);
     });
   });
+  if($('#orderProj')) $('#orderProj').onclick = ()=>orderProject(j);
+  if($('#copyProj')) $('#copyProj').onclick = async()=>{
+    const ls = S.paintOrders.filter(p=>p.jobId===j.id && !p.orderedForProject && num(projQty(p).q)>0);
+    const txt = `Project paint for ${j.clientName}, ${shortDate()}\n` + ls.map(p=>`- ${projQty(p).q} gal ${paintName(p)}: ${colourName(p)||'(colour not picked)'}${p.details?' - '+p.details:''}`).join('\n');
+    try{ await navigator.clipboard.writeText(txt); toast('Copied. Paste it into a text or email to the store.'); }catch(e){ toast('Copying was blocked in this view.'); }
+  };
+  const addNote = ()=>{
+    const t = $('#logText').value.trim(); if(!t || !writeOK()) return;
+    j.log = [{at:Date.now(), by:me.id||'', name:me.name||'', text:t}, ...(j.log||[])].slice(0,300);
+    put('jobs', j, 0); $('#logText').value=''; $('#logList').innerHTML = logHTML(j); wireLog(j); toast('Note added.');
+  };
+  $('#logAdd').onclick = addNote;
+  $('#logText').onkeydown = e=>{ if(e.key==='Enter' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); addNote(); } };
+  wireLog(j);
+  body.querySelectorAll('[data-dnav]').forEach(a=>a.onclick=e=>{ e.preventDefault(); const t=$('#'+a.dataset.dnav); if(t){ const d=t.querySelector('details.fold'); if(a.dataset.dnav==='dHist'&&d) d.open=true; t.scrollIntoView({block:'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); } });
   body.querySelectorAll('[data-type]').forEach(el=>el.addEventListener('change',()=>{
     const cur = types(j).filter(t=>t!==el.dataset.type); if(el.checked) cur.push(el.dataset.type);
     j.jobType = TYPES.filter(t=>cur.includes(t)).concat(cur.filter(t=>!TYPES.includes(t))).join(', ');
@@ -1257,12 +1400,14 @@ function wireDrawer(j){
       el.addEventListener(el.type==='checkbox'?'change':'input',()=>{
         p[el.dataset.p] = el.type==='checkbox'? el.checked : el.value;
         if(el.dataset.p==='simonGal') box.querySelector('[data-sugg]').textContent = suggestedProjectGal(el.value);
-        if(el.dataset.p==='colorName') box.querySelector('.row b').textContent = el.value||'New paint line';
+        if(['product','gloss','colorName','colorNum'].includes(el.dataset.p)) box.querySelector('[data-plname]').textContent = [paintName(p), colourName(p)].filter(Boolean).join(' · ');
         put('paintOrders', p); soon();
       });
     });
-    box.querySelector('[data-pick]').onchange = e=>{ p.colorPicked = e.target.checked; put('paintOrders', p, 0); const chip=box.querySelector('.row .chip'); if(e.target.checked){ chip?.remove(); } else if(!chip){ const c=document.createElement('span'); c.className='chip bad'; c.textContent='Colour not picked'; box.querySelector('.row b').after(c); } soon(); };
-    box.querySelector('[data-p="colorName"]').addEventListener('input',()=>{ if(p.colorPicked===undefined || p.colorPicked===false && String(p.colorName).trim()){ const pk=box.querySelector('[data-pick]'); pk.checked = colourPicked(p); const chip=box.querySelector('.row .chip'); if(pk.checked) chip?.remove(); } });
+    box.querySelector('[data-pick]').onchange = e=>{ p.colorPicked = e.target.checked; put('paintOrders', p, 0); soon(); refreshCard(j); };
+    box.querySelector('[data-p="colorName"]').addEventListener('input',()=>{ if(p.colorPicked===undefined || p.colorPicked===false && String(p.colorName).trim()){ const pk=box.querySelector('[data-pick]'); pk.checked = colourPicked(p); } refreshCard(j); });
+    const qtp = box.querySelector('[data-qtp]'); if(qtp) qtp.onclick = ()=>{ const rest = S.paintOrders.filter(x=>x.jobId===j.id && x!==p && num(x.tpGal)>0 && !x.orderedForTp); applyChanges([['paintOrders',p,{orderedForTp:true, tpOrderDate:shortDate()}]].concat(rest.length?[]:[['jobs',j,{flagTpPaintOrdered:true}]]), `Test patch paint ordered: ${paintName(p)} ${colourName(p)}.`); };
+    const qpr = box.querySelector('[data-qproj]'); if(qpr) qpr.onclick = ()=>{ const rest = S.paintOrders.filter(x=>x.jobId===j.id && x!==p && !x.orderedForProject && num(projQty(x).q)>0); applyChanges([['paintOrders',p,{orderedForProject:true}]].concat(rest.length?[]:[['jobs',j,{flagProjectPaintOrdered:true}]]), `Project paint ordered: ${paintName(p)} ${colourName(p)}.`); };
     box.querySelector('[data-usesugg]').onclick = async ()=>{
       const s = suggestedProjectGal(p.simonGal); if(s==='') return toast('Enter a SIMON gallon figure first.');
       if(String(p.projectGal??'').trim()!=='' && !(await ask(`Replace the project figure "${p.projectGal}" with the suggested ${s}?`,{ok:'Replace'}))) return;
@@ -1301,6 +1446,12 @@ function wireDrawer(j){
     S.testPatches = S.testPatches.filter(t=>t.jobId!==j.id);
     closeDrawer(); renderAll(); toast('Job deleted.');
   };
+}
+function wireLog(j){
+  $('#logList').querySelectorAll('[data-dellog]').forEach(b=>b.onclick=async()=>{
+    if(!(await ask('Delete this note?',{ok:'Delete',danger:true}))) return;
+    j.log = (j.log||[]).filter((_,i)=>i!==+b.dataset.dellog); put('jobs', j, 0); $('#logList').innerHTML = logHTML(j); wireLog(j);
+  });
 }
 async function renderHistory(jobId){
   const box = $('#hist'); if(!box || ui.open!==jobId) return;
