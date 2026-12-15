@@ -1032,7 +1032,7 @@ function jobSteps(j){
     if(!j.inSchedule) add(D,2,'Place it on the SIMON schedule','Schedule by payroll period, in hours per day.',{label:'Mark scheduled',...setJ({inSchedule:true},'Marked on the SIMON schedule.')});
     if(ext && !j.flagNextDoorFlyers) add(D,2,'Make the 30 next-door flyers','',{label:'Mark made',...setJ({flagNextDoorFlyers:true},'Flyers marked made.')});
   }
-  if(si>=4 && si<=5 && !j.flagHazardAnalysis && (si===5 || (st0!=null && daysUntil(st0)<=7))) add(X,2,'Do the hazard analysis','Before the crew starts.'+((j.specialConditions||'').match(/ladder|roof|anchor|hard/i)?' Special conditions: '+j.specialConditions.slice(0,90):''),{label:'Mark done',...setJ({flagHazardAnalysis:true},'Hazard analysis marked done.')});
+  if(si>=4 && si<=5 && !j.flagHazardAnalysis) add(D,si===5?1:2,'Do the hazard analysis','Before the crew starts.'+((j.specialConditions||'').match(/ladder|roof|anchor|hard/i)?' Special conditions: '+j.specialConditions.slice(0,90):''),{label:'Mark done',...setJ({flagHazardAnalysis:true},'Hazard analysis marked done.')});
   if(si===5 && !j.walkDone) add(X,2,'Final walkthrough on the last day','Site clean, touch-ups done, client happy, nothing left for a callback. The job moves to Completed when it is done.',{label:'Open walkthrough',open:true,target:'#dWalk'});
   return out.sort((a,b)=>a.pri-b.pri);
 }
@@ -1479,7 +1479,7 @@ function renderDay(){
     return row(j, `On site since ${startTime(j)!=null?esc(fmtDay(startTime(j))):'the start'}`, [j.walkDone?'Walkthrough done':'Walkthrough on the last day', ps.length?`${ps.length} paint line${ps.length>1?'s':''}${tu?`, ${fmtH(tu)} gal topped up`:''}`:'', clientAddress(j)].filter(Boolean).map(esc).join(' · '));
   });
   const startingSoon = jobs.filter(j=>stageIndex(j.status)===4 && startTime(j)!=null && daysUntil(startTime(j))>=0 && daysUntil(startTime(j))<=7).sort((a,b)=>startTime(a)-startTime(b))
-    .map(j=>row(j, `Starts ${esc(fmtDay(startTime(j)))} (${esc(inDays(daysUntil(startTime(j))))})`, [!j.flagHazardAnalysis?'Hazard analysis before the start':'', clientAddress(j)].filter(Boolean).map(esc).join(' · ')));
+    .map(j=>row(j, `Starts ${esc(fmtDay(startTime(j)))} (${esc(inDays(daysUntil(startTime(j))))})`, [owner && !j.flagHazardAnalysis?'Hazard analysis before the start':'', clientAddress(j)].filter(Boolean).map(esc).join(' · ')));
   if(!owner){
     add('Test patches', 'Booked for you by Dexter', tpRows);
     add('Crews on site', 'Check in, top up paint, solve problems, walkthrough on the last day', onSite);
@@ -1650,7 +1650,7 @@ function openJob(id){
   if($('#dReport')) $('#dReport').onclick = ()=>reportDialog(j.id);
   if(!me.isOwner){ // Dexter's fields: the PM sees them but doesn't change them
     const lock = el=>{ el.disabled = true; el.title = 'Set by Dexter'; };
-    ['hrs','pwHrs','season','simonRef','startDate','startNote','confirmedDates','clientName','pwDate','flagNextDoorFlyers','flagFinalPayment','flagPayrollHours','inSchedule','flagSimonJobsite','flagTpPaintOrdered','flagProjectPaintOrdered'].forEach(k=>$('#dBody').querySelectorAll(`[data-f="${k}"]`).forEach(lock));
+    ['hrs','pwHrs','season','simonRef','startDate','startNote','confirmedDates','clientName','pwDate','flagHazardAnalysis','flagNextDoorFlyers','flagFinalPayment','flagPayrollHours','inSchedule','flagSimonJobsite','flagTpPaintOrdered','flagProjectPaintOrdered'].forEach(k=>$('#dBody').querySelectorAll(`[data-f="${k}"]`).forEach(lock));
     $('#dBody').querySelectorAll('[data-type],[data-chip] [data-cv],[data-setstage],[data-p],[data-pick],[data-track] button,[data-track] input,[data-tp] .pl-edit input,[data-tp] .pl-edit textarea,[data-tp] .pl-edit button').forEach(lock);
     $('#dBody').querySelectorAll('#addTp,#addPo,#poNew,[data-delpo],[data-deltp],[data-qtp],[data-qproj],[data-usesugg],#orderProj,.cc-addpaint').forEach(el=>el.style.display='none');
     const dj = $('#delJob'); if(dj) dj.style.display = 'none';
