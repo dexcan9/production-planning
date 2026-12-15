@@ -183,6 +183,30 @@ td.nw{white-space:nowrap}
 .tswitch input:checked + .sl{background:var(--accent)}
 .tswitch input:checked + .sl::after{left:18px}
 .tswitch input:focus-visible + .sl{outline:2px solid var(--accent);outline-offset:2px}
+.visit{margin:8px 0;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:0 12px}
+.visit>summary{display:flex;align-items:center;gap:8px;padding:10px 0;cursor:pointer;list-style:none}
+.visit>summary::-webkit-details-marker{display:none}
+.visit>summary::after{content:'▾';margin-left:auto;color:var(--muted)}
+.visit:not([open])>summary::after{content:'▸'}
+.v-sec{margin:4px 0 12px;display:block}
+.v-sec h5{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.v-sec h5 .muted{text-transform:none;letter-spacing:0;font-weight:500}
+.v-sec .chk{display:flex;margin:4px 0}
+.v-col{display:grid;grid-template-columns:1fr auto;gap:0 8px;width:100%;text-align:left;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:8px 10px;margin-bottom:6px;font:inherit;cursor:pointer}
+.v-col span{font-size:12px;color:var(--muted)} .v-col b{grid-column:1} .v-col small{grid-column:1;color:var(--muted);font-size:12px}
+.v-col i{grid-column:2;grid-row:1/4;align-self:center;font-style:normal;font-size:12px;font-weight:700;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:3px 10px}
+.v-col.on{border-color:var(--ok);background:var(--ok-soft)} .v-col.on i{background:var(--ok);border-color:var(--ok);color:#fff}
+.v-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.v-ph{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--bg,#eee)}
+.v-ph img{width:100%;height:100%;object-fit:cover;cursor:zoom-in;display:block}
+.v-ph span{position:absolute;left:4px;bottom:4px;font-size:10px;background:rgba(0,0,0,.55);color:#fff;border-radius:4px;padding:1px 4px}
+.v-ph.missing::after{content:'Photo unavailable';position:absolute;inset:0;display:grid;place-items:center;font-size:11px;color:var(--muted)}
+.v-del{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:none;background:rgba(0,0,0,.6);color:#fff;font-size:14px;line-height:1;cursor:pointer}
+.v-add{aspect-ratio:1;border:2px dashed var(--line);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:600;color:var(--accent);cursor:pointer}
+.v-add span{font-size:24px;line-height:1}
+.v-acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding-bottom:12px}
+.phview{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
+.phview img{max-width:100%;max-height:85vh;border-radius:8px}
 .rate-quick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
 .rate-calc{font-size:14px;padding:8px 10px;border-radius:8px;background:var(--accent-soft)}
 .tlpick{display:flex;flex-direction:column;gap:6px;max-width:440px}
@@ -493,7 +517,8 @@ function dbApi() {
     }),
     doc: path => ({
       onSnapshot: (cb, err) => onSnapshot(doc(fs, path), s => cb({ exists: s.exists(), data: () => s.data() }), err),
-      set: v => setDoc(doc(fs, path), v)
+      set: v => setDoc(doc(fs, path), v),
+      get: async () => { const s = await getDoc(doc(fs, path)); return { exists: s.exists(), data: () => s.data() }; }
     })
   };
 }
@@ -635,7 +660,7 @@ const LABELS = {retailRate:'Retail rate ($/h)', rateNote:'Rate based on', client
   confirmedDates:'Date notes', startNote:'Tentative start', colorPicked:'Colour picked', specialConditions:'Special conditions', pwStatus:'Pressure washing', pwHrs:'PW hours', tpStatus:'Test patch',
   product:'Product', gloss:'Finish', colorName:'Colour', colorNum:'Colour #', details:'Details', simonGal:'SIMON gal', tpGal:'TP gal', projectGal:'Project gal',
   orderedForTp:'Ordered for TP', orderedForProject:'Ordered for project', tpOrderDate:'TP order date', address:'Address', dateTime:'Date / time', numTests:'Tests',
-  areas:'Areas', whereText:'Where', paintType:'Paint', withPw:'With PW', notes:'Notes', done:'Done', clientConfirmed:'Client approved', contactStatus:'Status',
+  feedback:'Client said', picks:"Client's pick", visit:'Visit checklist', photos:'Photos', areas:'Areas', whereText:'Where', paintType:'Paint', withPw:'With PW', notes:'Notes', done:'Done', clientConfirmed:'Client approved', contactStatus:'Status',
   flag:'Underquoted', amount:'Variance $', note:'Variance note', phone:'Phone', email:'Email'};
 function fmtVal(v){ if(v===true) return 'on'; if(v===false) return 'off'; if(v==null||v==='') return '(blank)'; const t=String(v); return t.length>80? t.slice(0,80)+'…' : t; }
 function logChange(kind, item, before, after){
@@ -1535,10 +1560,114 @@ function poForm(p){
       <div class="full" style="text-align:right"><button class="btn sm danger" data-delpo="${p.id}">Remove line</button></div>
     </div></details></div>`;
 }
+// ---------- doing the test patch: checklist, colours, client's pick, feedback, photos ----------
+const VISIT_CHECKS = [['loaded','Test patch paint and supplies loaded'],['applied','Patches applied and labelled with the colour'],['photos','Photos taken'],['walked','Client walked through each colour']];
+function visitHTML(t){
+  const j = S.jobs.find(x=>x.id===t.jobId), w = writeOK();
+  const lines = S.paintOrders.filter(p=>p.jobId===t.jobId && (num(p.tpGal)>0 || p.orderedForTp));
+  const picks = t.picks || [], v = t.visit || {}, photos = t.photos || [];
+  const state = t.clientConfirmed ? 'approved' : t.done ? 'done' : 'todo';
+  return `<details class="visit" ${state==='approved'?'':'open'}><summary><b>Doing the test patch</b><span class="chip ${state==='approved'?'ok':state==='done'?'info':'warn'}">${state==='approved'?'Client approved':state==='done'?'Done, waiting on the client':'Not done yet'}</span></summary>
+    <div class="v-sec"><h5>Checklist</h5>${VISIT_CHECKS.map(([k,l])=>`<label class="chk"><input type="checkbox" data-vchk="${k}" ${v[k]||(k==='photos'&&photos.length)?'checked':''} ${w?'':'disabled'}> ${l}</label>`).join('')}</div>
+    <div class="v-sec"><h5>Colours on this patch <span class="muted">tap the one the client picks</span></h5>
+      ${lines.length ? lines.map(p=>`<button type="button" class="v-col ${picks.includes(p.id)?'on':''}" data-vpick="${p.id}" ${w?'':'disabled'}><span>${esc(paintName(p))}</span><b>${esc(colourName(p)||'colour not picked')}</b>${p.details?`<small>${esc(String(p.details).slice(0,60))}</small>`:''}<i>${picks.includes(p.id)?'✓ Client\'s pick':'Pick'}</i></button>`).join('') : '<div class="hint">No test patch paint listed for this job. Add paint selections above.</div>'}
+    </div>
+    <div class="v-sec"><h5>Photos</h5>
+      <div class="v-photos" data-vphotos>${photos.map(ph=>`<div class="v-ph" data-ph="${esc(ph.id)}"><img alt="Test patch photo" data-phimg="${esc(ph.id)}"><span>${esc(new Date(ph.at).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</span>${w?`<button type="button" class="v-del" data-phdel="${esc(ph.id)}" aria-label="Delete photo">×</button>`:''}</div>`).join('')}
+        ${w?`<label class="v-add"><input type="file" accept="image/*" multiple data-phadd hidden><span>＋</span>Add photo</label>`:''}</div>
+    </div>
+    <label class="field full v-sec"><span>What the client said</span><textarea data-t="feedback" rows="2" placeholder="e.g. Loves Coastal Fog on the siding, wants trim one shade lighter">${esc(t.feedback||'')}</textarea></label>
+    ${w?`<div class="v-acts">${state==='todo'?`<button type="button" class="btn primary" data-vdone>Mark patch done</button>`:''}${state!=='approved'?`<button type="button" class="btn ${state==='done'?'primary':''}" data-vappr>Client approved</button>`:`<button type="button" class="btn sm" data-vunappr>Undo approval</button>`}</div>`:''}
+  </details>`;
+}
+// Photos are shrunk on the phone and kept as their own small records, so the board stays fast.
+const photoCache = new Map();
+async function shrinkImage(file){
+  const url = URL.createObjectURL(file);
+  try{
+    const img = new Image(); await new Promise((ok,bad)=>{ img.onload=ok; img.onerror=bad; img.src=url; });
+    let max = 1400, q = 0.75, out = '';
+    for(let tries=0; tries<8; tries++){
+      const k = Math.min(1, max/Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth*k); c.height = Math.round(img.naturalHeight*k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      out = c.toDataURL('image/jpeg', q);
+      if(out.length < 650000) return out;
+      if(q > 0.5) q -= 0.1; else max = Math.round(max*0.8);
+    }
+    return out.length < 950000 ? out : null;
+  } finally { URL.revokeObjectURL(url); }
+}
+function loadPhoto(id){
+  if(photoCache.has(id)) return photoCache.get(id);
+  const pr = new Promise(res=>{
+    if(!db) return res(null);
+    const ref = db.doc('meta/'+id);
+    if(ref.get) return ref.get().then(s=>res(s.exists ? s.data().data : null), ()=>res(null));
+    let un = null; un = ref.onSnapshot(s=>{ res(s.exists ? s.data().data : null); if(un) un(); }, ()=>res(null));
+  });
+  photoCache.set(id, pr); return pr;
+}
+function showPhoto(src){
+  const m = document.createElement('div'); m.className = 'phview'; m.innerHTML = `<img alt="Test patch photo"><button type="button" class="btn">Close</button>`;
+  m.querySelector('img').src = src; document.body.appendChild(m);
+  const close = ()=>{ m.remove(); document.removeEventListener('keydown', key, true); };
+  const key = e=>{ if(e.key==='Escape'){ e.stopPropagation(); close(); } };
+  m.onclick = close; document.addEventListener('keydown', key, true);
+}
+function wireVisit(box, t, j){
+  box.querySelectorAll('[data-phimg]').forEach(img=>loadPhoto(img.dataset.phimg).then(src=>{ if(src){ img.src = src; img.onclick = ()=>showPhoto(src); } else img.closest('.v-ph').classList.add('missing'); }));
+  if(!writeOK()) return;
+  box.querySelectorAll('[data-vchk]').forEach(cb=>cb.onchange=()=>{ t.visit = {...(t.visit||{}), [cb.dataset.vchk]: cb.checked}; put('testPatches', t); });
+  box.querySelectorAll('[data-vpick]').forEach(b=>b.onclick=()=>{
+    const id = +b.dataset.vpick, picks = new Set(t.picks||[]);
+    picks.has(id) ? picks.delete(id) : picks.add(id);
+    t.picks = [...picks]; put('testPatches', t);
+    b.classList.toggle('on', picks.has(id)); b.querySelector('i').textContent = picks.has(id) ? "✓ Client's pick" : 'Pick';
+  });
+  const add = box.querySelector('[data-phadd]');
+  if(add) add.onchange = async ()=>{
+    const files = [...add.files]; add.value = '';
+    for(const f of files){
+      toast('Saving photo…');
+      const data = await shrinkImage(f).catch(()=>null);
+      if(!data){ toast('That photo could not be read. Try a JPG or PNG.'); continue; }
+      const id = `tpphoto_${t.id}_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
+      try{ await db.doc('meta/'+id).set({kind:'tpPhoto', jobId:t.jobId, tpId:t.id, data, at:Date.now(), by:me.id||''}); }
+      catch(e){ toast('Photo not saved'+(e&&e.code?' ('+e.code+')':'')+'.'); continue; }
+      photoCache.set(id, Promise.resolve(data));
+      t.photos = [...(t.photos||[]), {id, at:Date.now(), by:me.name||''}];
+      t.visit = {...(t.visit||{}), photos:true};
+      put('testPatches', t, 0);
+      toast('Photo added.');
+    }
+    if(ui.open===j.id){ const keep=$('#dBody').scrollTop; openJob(j.id); $('#dBody').scrollTop=keep; }
+  };
+  box.querySelectorAll('[data-phdel]').forEach(b=>b.onclick=async e=>{
+    e.stopPropagation();
+    if(!(await ask('Delete this photo?',{ok:'Delete',danger:true}))) return;
+    const id = b.dataset.phdel;
+    try{ await db.collection('meta').doc(id).delete(); }catch(err){}
+    photoCache.delete(id);
+    t.photos = (t.photos||[]).filter(x=>x.id!==id); put('testPatches', t, 0);
+    b.closest('.v-ph').remove();
+  });
+  const lower = st => TP.indexOf(j?.tpStatus) < TP.indexOf(st);
+  const done = box.querySelector('[data-vdone]');
+  if(done) done.onclick = ()=>applyChanges([['testPatches',t,{done:true}]].concat(j && lower('3. TP Completed')?[['jobs',j,{tpStatus:'3. TP Completed'}]]:[]),'Test patch marked done. Next: the client approves it.');
+  const appr = box.querySelector('[data-vappr]');
+  if(appr) appr.onclick = ()=>{
+    const picked = S.paintOrders.filter(p=>(t.picks||[]).includes(p.id));
+    applyChanges([['testPatches',t,{clientConfirmed:true, done:true, contactStatus:'4. TP Approved'}]].concat(j?[['jobs',j,{tpStatus:'4. TP Approved'}]]:[]).concat(picked.map(p=>['paintOrders',p,{colorPicked:true}])),'Test patch approved. Its project paint now shows under Project paint.');
+  };
+  const un = box.querySelector('[data-vunappr]');
+  if(un) un.onclick = ()=>applyChanges([['testPatches',t,{clientConfirmed:false}]].concat(j?[['jobs',j,{tpStatus:'3. TP Completed'}]]:[]),'Approval removed.');
+}
 function tpForm(t){
   return `<div class="sub" data-tp="${t.id}">
     <div class="row"><b>${esc(t.dateTime||'Date TBD')}</b><span class="muted">${esc([t.address, t.numTests?t.numTests+' tests':'', t.whereText].filter(Boolean).join(' · '))}</span><span class="spacer"></span>${t.clientConfirmed?'<span class="chip ok">Client approved</span>':t.done?'<span class="chip info">Done, awaiting client</span>':''}<button class="btn sm danger" data-deltp="${t.id}">Remove</button></div>
-    <details class="pl-edit" ${t.done&&t.clientConfirmed?'':'open'}><summary>Appointment details</summary><div class="grid">
+    ${visitHTML(t)}
+    <details class="pl-edit" ${t.dateTime&&t.address?'':'open'}><summary>Appointment details</summary><div class="grid">
       <label class="field full"><span>Address</span><input type="text" data-t="address" value="${esc(t.address)}"></label>
       <label class="field"><span>Date / time</span><input type="text" data-t="dateTime" value="${esc(t.dateTime)}"></label>
       <label class="field"><span>Number of tests</span><input type="text" data-t="numTests" value="${esc(t.numTests)}"></label>
@@ -1546,8 +1675,6 @@ function tpForm(t){
       <label class="field"><span>Where</span><input type="text" data-t="whereText" value="${esc(t.whereText)}"></label>
       <label class="field full"><span>Paint</span><input type="text" data-t="paintType" value="${esc(t.paintType)}"></label>
       <label class="chk"><input type="checkbox" data-t="withPw" ${t.withPw?'checked':''}> With pressure wash visit</label>
-      <label class="chk"><input type="checkbox" data-t="done" ${t.done?'checked':''}> Done</label>
-      <label class="chk"><input type="checkbox" data-t="clientConfirmed" ${t.clientConfirmed?'checked':''}> Client approved</label>
       <label class="field full"><span>Notes</span><textarea data-t="notes" rows="2">${esc(t.notes)}</textarea></label>
     </div></details></div>`;
 }
@@ -1632,6 +1759,7 @@ function wireDrawer(j){
         put('testPatches', t); soon();
       });
     });
+    wireVisit(box, t, j);
     box.querySelector('[data-deltp]').onclick = async ()=>{ if(!(await ask('Remove this test patch appointment?',{ok:'Remove',danger:true}))) return; S.testPatches = S.testPatches.filter(x=>x!==t); del('testPatches',t); box.remove(); soon(); };
   });
   const form = $('#poNew');
