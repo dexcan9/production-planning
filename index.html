@@ -26,6 +26,20 @@ h1 small{display:block;font-size:11px;color:var(--muted);font-weight:500}
 .tab.on{background:var(--ink);color:#fff}
 .seg .tab.on{background:var(--accent)}
 .spacer{flex:1}
+.gsearch{position:relative;flex:0 1 220px;min-width:150px}
+.gsearch input{width:100%;padding:7px 30px 7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg,#f4f3f0);font:inherit;font-size:14px}
+.gsearch input:focus{outline:2px solid var(--accent);outline-offset:0;background:var(--panel)}
+.gsearch kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);font:11px/1 inherit;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:2px 5px;pointer-events:none}
+.gsearch input:focus + kbd,.gsearch input:not(:placeholder-shown) + kbd{display:none}
+.gres{position:absolute;left:0;top:calc(100% + 6px);width:min(440px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.16);z-index:60;max-height:70vh;overflow:auto;padding:4px}
+.gres button{display:block;width:100%;text-align:left;border:none;background:none;padding:8px 10px;border-radius:8px;cursor:pointer;font:inherit;color:inherit}
+.gres button.on,.gres button:hover{background:var(--accent-soft)}
+.gres .gn{font-weight:600}
+.gres .gs{display:inline-block;margin-left:6px;font-size:11px;padding:1px 6px;border-radius:6px;background:var(--line);color:var(--muted);font-weight:600}
+.gres .gs.cur{background:var(--accent);color:#fff}
+.gres .gm{font-size:12px;color:var(--muted);margin-top:1px}
+.gres .gm mark{background:#fff3b0;color:inherit;border-radius:2px}
+.gres .gnone{padding:10px;color:var(--muted);font-size:13px}
 .btn{border:1px solid var(--line);background:var(--panel);padding:6px 12px;border-radius:8px;font-weight:600}
 .btn:hover{border-color:#c9c6bc}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -297,6 +311,8 @@ fieldset:disabled{opacity:.85}
   h1 small{display:none}
   header{position:static}
   .bar{gap:8px;padding:10px 12px}
+  .gsearch{order:10;flex:1 1 100%}
+  .gsearch kbd{display:none}
   .stats{flex-wrap:nowrap;overflow-x:auto;padding:0 12px 10px}
   .stat{flex:0 0 auto;padding:5px 10px}
   .filters{padding:10px 12px} main{padding:0 12px 40px}
@@ -439,6 +455,11 @@ onAuthStateChanged(auth, u => { if (started && !u) return location.reload(); gat
     <h1>Production Planning<small>Student Works Painting · Yorkton</small></h1>
     <div class="tabs" id="seasonTabs"></div>
     <div class="tabs seg" id="viewTabs"></div>
+    <div class="gsearch" role="search">
+      <input type="search" id="gq" placeholder="Find a client…" autocomplete="off" aria-label="Find a client" aria-controls="gres">
+      <kbd>/</kbd>
+      <div class="gres" id="gres" role="listbox" hidden></div>
+    </div>
     <div class="spacer"></div>
     <button class="btn" id="askBtn" hidden style="display:none">Ask</button>
     <button class="btn primary" id="addJob">+ Job</button>
@@ -998,14 +1019,12 @@ function renderFilters(){
   const show = ['board','table'].includes(ui.view);
   $('#filters').style.display = show?'flex':'none';
   if(!show) return;
-  if($('#fq')) { return; } // already built; keep focus
+  if($('#fcat')) { return; } // already built
   $('#filters').innerHTML = `
-    <input type="search" id="fq" placeholder="Search client, notes…" value="${esc(ui.q)}">
     <select id="fcat"><option value="">All categories</option>${CATEGORIES.map(c=>`<option ${ui.cat===c?'selected':''}>${c}</option>`).join('')}<option ${ui.cat==='(blank)'?'selected':''}>(blank)</option></select>
     <select id="ftl"><option value="">All timelines</option>${TIMELINES.map(c=>`<option value="${esc(c)}" ${ui.tl===c?'selected':''}>${esc(noNum(c))}</option>`).join('')}</select>
     <select id="ftype"><option value="">All job types</option>${TYPES.map(c=>`<option ${ui.type===c?'selected':''}>${c}</option>`).join('')}</select>
     <label class="chk"><input type="checkbox" id="fdone" ${ui.hideDone?'checked':''}> Hide Completed / Closed</label>`;
-  $('#fq').oninput = e=>{ui.q=e.target.value; renderMain()};
   $('#fcat').onchange = e=>{ui.cat=e.target.value; renderMain()};
   $('#ftl').onchange = e=>{ui.tl=e.target.value; renderMain()};
   $('#ftype').onchange = e=>{ui.type=e.target.value; renderMain()};
@@ -1902,6 +1921,69 @@ $('#menu').addEventListener('click',e=>{
   if(b.dataset.act==='export') exportJSON();
   if(b.dataset.act==='copy') copyJSON();
   if(b.dataset.act==='import') $('#importFile').click();
+});
+
+// ---------- client search (top bar, every tab) ----------
+function searchJobs(q){
+  q = q.trim().toLowerCase(); if(!q) return [];
+  const words = q.split(/\s+/);
+  const fields = j => {
+    const paint = S.paintOrders.filter(p=>p.jobId===j.id).map(p=>[p.product,p.gloss,p.colorName,p.colorNum].filter(Boolean).join(' '));
+    return [['name',j.clientName],['address',clientAddress(j)],['phone',j.phone],['email',j.email],['SIMON #',j.simonRef],['conditions',j.specialConditions],['dates',[j.startNote,j.confirmedDates].filter(Boolean).join(' · ')],['paint',paint.join(', ')],['notes',(j.log||[]).map(n=>n.text).join(' ')]];
+  };
+  const out = [];
+  for(const j of S.jobs){
+    const fs = fields(j), all = fs.map(f=>String(f[1]||'')).join(' ').toLowerCase();
+    if(!words.every(w=>all.includes(w))) continue;
+    const name = String(j.clientName||'').toLowerCase();
+    let score = name.startsWith(q) ? 0 : name.split(/\s+/).some(x=>x.startsWith(words[0])) ? 1 : name.includes(q) ? 2 : 3;
+    if(j.season!==ui.season) score += 4;
+    const hit = score%4===3 ? fs.find(([,v])=>v && words.some(w=>String(v).toLowerCase().includes(w))) : null;
+    out.push({j, score, hit});
+  }
+  return out.sort((a,b)=>a.score-b.score || b.j.season-a.j.season || String(a.j.clientName).localeCompare(b.j.clientName)).slice(0,12);
+}
+function markHits(text, q){
+  let h = esc(text);
+  for(const w of q.trim().split(/\s+/).filter(x=>x.length>1)) h = h.replace(new RegExp('('+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig'),'<mark>$1</mark>');
+  return h;
+}
+const gs = {sel:0, res:[]};
+function renderSearch(){
+  const q = $('#gq').value, box = $('#gres');
+  if(!q.trim()){ box.hidden = true; return; }
+  gs.res = searchJobs(q); gs.sel = Math.min(gs.sel, Math.max(0, gs.res.length-1));
+  box.innerHTML = gs.res.length ? gs.res.map((r,i)=>{
+    const j = r.j, sub = [short(j.status), j.hrs?fmtH(num(j.hrs))+' h':'', clientAddress(j)].filter(Boolean).join(' · ');
+    const why = r.hit ? `<div class="gm">${esc(r.hit[0])}: ${markHits(String(r.hit[1]).slice(0,120), q)}</div>` : '';
+    return `<button type="button" role="option" class="${i===gs.sel?'on':''}" data-gopen="${j.id}"><span class="gn">${markHits(j.clientName||'(no name)', q)}</span><span class="gs ${j.season===ui.season?'cur':''}">${j.season}</span><div class="gm">${esc(sub)}</div>${why}</button>`;
+  }).join('') : `<div class="gnone">No client matches “${esc(q)}”.</div>`;
+  box.hidden = false;
+}
+function openFromSearch(id){
+  const j = S.jobs.find(x=>x.id===id); if(!j) return;
+  $('#gq').value = ''; $('#gres').hidden = true; $('#gq').blur();
+  if(ui.q){ ui.q=''; }
+  if(j.season!==ui.season){ ui.season = j.season; savePrefs(); renderAll(); }
+  else if(['board','table'].includes(ui.view)) renderMain();
+  openJob(id);
+}
+$('#gq').addEventListener('input', ()=>{
+  gs.sel = 0; renderSearch();
+  ui.q = $('#gq').value; if(['board','table'].includes(ui.view)) renderMain(); // also narrows the board and table
+});
+$('#gq').addEventListener('focus', renderSearch);
+$('#gq').addEventListener('keydown', e=>{
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); if(!gs.res.length) return; gs.sel=(gs.sel+(e.key==='ArrowDown'?1:-1)+gs.res.length)%gs.res.length; renderSearch(); $('#gres .on')?.scrollIntoView({block:'nearest'}); }
+  else if(e.key==='Enter'){ e.preventDefault(); const r=gs.res[gs.sel]; if(r) openFromSearch(r.j.id); }
+  else if(e.key==='Escape'){ e.stopPropagation(); $('#gq').value=''; $('#gres').hidden=true; if(ui.q){ ui.q=''; renderMain(); } $('#gq').blur(); }
+});
+$('#gres').addEventListener('mousedown', e=>e.preventDefault()); // keep focus so the click lands
+$('#gres').addEventListener('click', e=>{ const b=e.target.closest('[data-gopen]'); if(b) openFromSearch(+b.dataset.gopen); });
+$('#gq').addEventListener('blur', ()=>setTimeout(()=>{ $('#gres').hidden = true; }, 120));
+document.addEventListener('keydown', e=>{
+  const typing = e.target.closest && e.target.closest('input,textarea,select,[contenteditable="true"]');
+  if((e.key==='/' && !typing) || (e.key.toLowerCase()==='k' && (e.ctrlKey||e.metaKey))){ e.preventDefault(); $('#gq').focus(); $('#gq').select(); }
 });
 
 // ---------- wiring ----------
