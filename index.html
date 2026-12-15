@@ -510,7 +510,7 @@ const TP_CONTACT = ['1. TP Required','3. TP Scheduled','4. TP Approved'];
 const TYPES = ['Interior','Exterior','Deck','Fence'];
 const FLAGS = [
   ['flagHazardAnalysis','Hazard analysis done'],
-  ['flagNextDoorFlyers','30 next-door flyers delivered'],
+  ['flagNextDoorFlyers','30 next-door flyers made'],
   ['flagTpPaintOrdered','Test patch paint ordered'],
   ['flagProjectPaintOrdered','Project paint ordered'],
   ['flagFinalPayment','Final payment collected'],
@@ -815,7 +815,7 @@ function jobSteps(j){
     if(j.pwStatus==='2. PW Scheduled' && si>=3) add(hot,'Pressure washing booked: mark it done after the visit','',{label:'Mark completed',...setJ({pwStatus:'3. PW Completed'},'Pressure washing marked completed.')});
     // prep checklist
     if(si>=2 && !j.flagHazardAnalysis) add(2,'Do the hazard analysis',(j.specialConditions||'').match(/ladder|roof|anchor|hard/i)?'Special conditions: '+j.specialConditions.slice(0,90):'',{label:'Mark done',...setJ({flagHazardAnalysis:true},'Hazard analysis marked done.')});
-    if(si>=2 && ext && !j.flagNextDoorFlyers) add(2,'Deliver the 30 next-door flyers','',{label:'Mark delivered',...setJ({flagNextDoorFlyers:true},'Flyers marked delivered.')});
+    if(si>=2 && ext && !j.flagNextDoorFlyers) add(2,'Make the 30 next-door flyers','',{label:'Mark made',...setJ({flagNextDoorFlyers:true},'Flyers marked made.')});
     if(!j.flagProductionPlanner) add(2,'Put it on the production planner','',{label:'Mark done',...setJ({flagProductionPlanner:true},'Marked on the production planner.')});
     if(si>=3 && !j.inSchedule) add(2,'Place it on the SIMON schedule','Schedule by payroll period, in hours per day.',{label:'Mark scheduled',...setJ({inSchedule:true},'Marked on the SIMON schedule.')});
     // move the card along when its stage is finished
