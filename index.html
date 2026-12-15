@@ -170,6 +170,10 @@ td.nw{white-space:nowrap}
 .ps.go{background:var(--warn-soft);border-color:#f0d59a}
 .ps-a{display:flex;gap:6px}
 .pl{padding:8px 10px}
+.newpo{border-color:var(--accent);background:var(--accent-soft)}
+.cc-paint{margin-top:8px;font-size:13px}
+.cc-paint>span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.cc-addpaint{display:inline-block;margin-top:3px;color:var(--accent);font-weight:600;text-decoration:none;font-size:12px}
 .pl-row{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
 .pl-main{flex:1 1 260px;min-width:0;font-weight:600}
 .pl-sub{font-weight:400;font-size:12px;margin-top:2px}
@@ -760,7 +764,7 @@ function jobSteps(j){
   if(si<6){
     const cols = unpicked(j);
     for(const p of cols) add(si>=2 || urgency(j) ? 1 : 2, `Colour not picked: ${lineLabel(p)}`, String(p.colorName||'').trim()? `Currently: "${p.colorName}"` : (si>=2? 'Needed before the test patch.' : 'Ask the client when they choose colours.'), {label:'Enter colour', open:true, target:`[data-po="${p.id}"] [data-p="colorName"]`, col:true, info:{kind:'colour', ids:[p.id]}});
-    if(!S.paintOrders.some(p=>p.jobId===j.id) && si<=2) add(si>=2?1:2,'No colours recorded yet','Add a paint line for each area and colour once the client chooses.',{label:'Add paint line',run:()=>{ $('#addPo')?.click(); }, inDrawer:true, target:'#addPo', col:true});
+    if(!S.paintOrders.some(p=>p.jobId===j.id) && si<=2) add(si>=2?1:2,'No colours recorded yet','Add a paint line for each area and colour once the client chooses.',{label:'Add paint selection',run:()=>{ $('#addPo')?.click(); }, inDrawer:true, target:'#poNew', col:true});
   }
   if(si>=2 && si<=4 && !String(j.startNote||'').trim()) add(4,'Add a tentative start date','A note is fine, like "week of June 8" or "after the 22nd".',{label:'Add start note', open:true, target:'[data-f="startNote"]'});
   if(si===0){
@@ -1209,7 +1213,8 @@ function openJob(id){
   <fieldset id="dPaint"><legend>Paint</legend>
     ${paintSummaryHTML(j, pos)}
     <div id="poList">${pos.map(poForm).join('')}</div>
-    <button class="btn sm" id="addPo" style="margin-top:8px">+ Paint line</button>
+    <button class="btn primary sm" id="addPo" style="margin-top:8px">+ Add paint selection</button>
+    ${newPaintFormHTML(j)}
     <div class="checks" style="margin-top:10px">${FLAGS.slice(2,4).map(flagBox(j)).join('')}</div></fieldset>
 
   <fieldset id="dTp"><legend>Test patch</legend>
@@ -1254,7 +1259,7 @@ function openJob(id){
   wireDrawer(j);
   if(!writeOK()){
     $('#dBody').querySelectorAll('input,select,textarea').forEach(el=>el.disabled=true);
-    $('#dBody').querySelectorAll('#addPo,#addTp,#delJob,[data-delpo],[data-deltp],[data-usesugg],.log-add').forEach(el=>el.style.display='none');
+    $('#dBody').querySelectorAll('#addPo,#poNew,#addTp,#delJob,[data-delpo],[data-deltp],[data-usesugg],.log-add').forEach(el=>el.style.display='none');
   }
   renderHistory(j.id);
   $('#dBody').querySelectorAll('[data-setstage]').forEach(b=>b.onclick=()=>{
@@ -1291,6 +1296,7 @@ function clientCardHTML(j){
       <div><span>Client date notes</span>${esc(j.confirmedDates||'—')}</div>
       <div class="wide"><span>Special conditions</span>${esc(j.specialConditions||'—')}</div>
     </div>
+    <div class="cc-paint"><span>Paint selections</span>${pos.length ? pos.map(p=>`<div>${p.details?`<b>${esc(String(p.details).split(/[:(]/)[0].slice(0,40))}</b>: `:''}${esc(paintName(p))}${colourName(p)?` · <span class="tp-col">${esc(colourName(p))}</span>`:' · <span class="chip bad">colour not picked</span>'}</div>`).join('') : '<div class="muted">None yet.</div>'}${writeOK()?`<a href="#" class="cc-addpaint" data-addpaint>+ Add paint selection</a>`:''}</div>
     <div class="chips">${chips.join('')}</div></div>`;
 }
 function paintSummaryHTML(j, pos){
@@ -1310,6 +1316,36 @@ function logHTML(j){
 }
 function refreshCard(j){ const c=$('#ccard'); if(c && ui.open===j.id) c.innerHTML = clientCardHTML(j); }
 function flagBox(j){ return ([k,l])=>`<label class="chk"><input type="checkbox" data-f="${k}" ${j[k]?'checked':''}> ${l}</label>` }
+const SHEENS = ['Flat','Matte','Eggshell','Pearl','Satin','Semi-gloss','Gloss','Solid stain','Semi-transparent stain'];
+const AREAS = ['Walls','Ceilings','Trim','Doors','Door frames','Baseboards','Siding','Soffit & fascia','Eaves','Deck','Fence','Railings','Garage'];
+const PRODUCTS = ['Guardian','Covercoat','Multi','Multimaster','Shark','SharkSkin','Super II Acrylic','Ecologic','WeatherOne','Premium Classic'];
+function uniqCI(list){ const seen=new Set(), out=[]; for(const v of list){ const t=String(v||'').trim(); if(!t || t.length>40 || /[•]/.test(t)) continue; const k=t.toLowerCase(); if(!seen.has(k)){ seen.add(k); out.push(t); } } return out; }
+function newPaintFormHTML(j){
+  const products = uniqCI([...PRODUCTS, ...S.paintOrders.map(p=>p.product)]);
+  const sheens = uniqCI([...SHEENS, ...S.paintOrders.map(p=>p.gloss)]);
+  return `<form class="sub newpo" id="poNew" hidden>
+    <b>New paint selection</b>
+    <div class="grid" style="margin-top:6px">
+      <label class="field full"><span>Area / surface</span><input type="text" name="details" list="dlAreas" placeholder="e.g. Walls: living room, dining room"></label>
+      <label class="field"><span>Product</span><input type="text" name="product" list="dlProducts" placeholder="e.g. Guardian"></label>
+      <label class="field"><span>Sheen</span><input type="text" name="gloss" list="dlSheens" placeholder="e.g. Satin"></label>
+      <label class="field"><span>Colour name</span><input type="text" name="colorName" placeholder="e.g. Coastal Fog"></label>
+      <label class="field"><span>Colour #</span><input type="text" name="colorNum" placeholder="e.g. #0213"></label>
+      <label class="chk full"><input type="checkbox" name="notPicked"> Client hasn't picked this colour yet</label>
+      <label class="field"><span>SIMON gallons</span><input type="text" name="simonGal" inputmode="decimal" placeholder="From the Math page"></label>
+      <label class="field"><span>Test patch gallons</span><input type="text" name="tpGal" inputmode="decimal" value="1"></label>
+      <label class="field"><span>Project gallons to order</span><input type="text" name="projectGal" inputmode="decimal" placeholder="Leave blank to use the suggestion"></label>
+      <div class="field"><span>Suggested project gallons</span><div style="padding:6px 0"><b data-newsugg>—</b> <span class="hint">30% of SIMON, less the test patch gallon</span></div></div>
+    </div>
+    <datalist id="dlAreas">${AREAS.map(a=>`<option value="${esc(a)}">`).join('')}</datalist>
+    <datalist id="dlProducts">${products.map(a=>`<option value="${esc(a)}">`).join('')}</datalist>
+    <datalist id="dlSheens">${sheens.map(a=>`<option value="${esc(a)}">`).join('')}</datalist>
+    <div class="acts" style="display:flex;gap:6px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap">
+      <button type="button" class="btn" data-newpo="cancel">Cancel</button>
+      <button type="button" class="btn" data-newpo="more">Add and add another</button>
+      <button type="submit" class="btn primary">Add selection</button></div>
+  </form>`;
+}
 function poForm(p){
   const {q, suggested} = projQty(p), w = writeOK(), picked = colourPicked(p);
   const blank = !String(p.product||'').trim() && !String(p.colorName||'').trim();
@@ -1377,6 +1413,7 @@ function wireDrawer(j){
     });
   });
   if($('#orderProj')) $('#orderProj').onclick = ()=>orderProject(j);
+  $('#ccard').addEventListener('click', e=>{ const a=e.target.closest('[data-addpaint]'); if(!a) return; e.preventDefault(); showForm(); });
   if($('#copyProj')) $('#copyProj').onclick = async()=>{
     const ls = S.paintOrders.filter(p=>p.jobId===j.id && !p.orderedForProject && num(projQty(p).q)>0);
     const txt = `Project paint for ${j.clientName}, ${shortDate()}\n` + ls.map(p=>`- ${projQty(p).q} gal ${paintName(p)}: ${colourName(p)||'(colour not picked)'}${p.details?' - '+p.details:''}`).join('\n');
@@ -1428,10 +1465,28 @@ function wireDrawer(j){
     });
     box.querySelector('[data-deltp]').onclick = async ()=>{ if(!(await ask('Remove this test patch appointment?',{ok:'Remove',danger:true}))) return; S.testPatches = S.testPatches.filter(x=>x!==t); del('testPatches',t); box.remove(); soon(); };
   });
-  $('#addPo').onclick = ()=>{
-    const p = {id:nextId(S.paintOrders), jobId:j.id, client:j.clientName, season:j.season, product:'', gloss:'', colorName:'', colorNum:'', details:'', simonGal:'', tpGal:'1', projectGal:'', orderedForTp:false, orderedForProject:false, tpOrderDate:'', sortOrder:nextId(S.paintOrders)};
-    S.paintOrders.push(p); put('paintOrders', p, 0); openJob(j.id); soon();
+  const form = $('#poNew');
+  const showForm = ()=>{ form.hidden=false; $('#addPo').hidden=true; form.scrollIntoView({block:'nearest'}); form.elements.details.focus(); };
+  $('#addPo').onclick = showForm;
+  form.elements.simonGal.oninput = ()=>{ const v=suggestedProjectGal(form.elements.simonGal.value); form.querySelector('[data-newsugg]').textContent = v===''?'—':v+' gal'; };
+  form.elements.notPicked.onchange = ()=>{ form.elements.colorName.disabled = form.elements.colorNum.disabled = form.elements.notPicked.checked; };
+  const save = (again)=>{
+    if(!writeOK()) return;
+    const f = form.elements, v = k=>String(f[k].value||'').trim();
+    if(!v('product') && !v('colorName') && !v('details')) { toast('Enter at least the area, product or colour.'); f.details.focus(); return; }
+    const notPicked = f.notPicked.checked;
+    const p = {id:nextId(S.paintOrders), jobId:j.id, client:j.clientName, season:j.season,
+      product:v('product'), gloss:v('gloss'), colorName: notPicked?'':v('colorName'), colorNum: notPicked?'':v('colorNum'), details:v('details'),
+      simonGal:v('simonGal'), tpGal:v('tpGal')||'0', projectGal:v('projectGal'), orderedForTp:false, orderedForProject:false, tpOrderDate:'', sortOrder:nextId(S.paintOrders)};
+    if(notPicked) p.colorPicked = false; else if(p.colorName||p.colorNum) p.colorPicked = true;
+    S.paintOrders.push(p); put('paintOrders', p, 0);
+    toast(`Added: ${[p.details, paintName(p), colourName(p)||'colour to pick'].filter(Boolean).join(' · ')}.`);
+    openJob(j.id); soon();
+    if(again){ $('#addPo')?.click(); } else highlightTarget(`[data-po="${p.id}"]`);
   };
+  form.onsubmit = e=>{ e.preventDefault(); save(false); };
+  form.querySelector('[data-newpo="more"]').onclick = ()=>save(true);
+  form.querySelector('[data-newpo="cancel"]').onclick = ()=>{ form.reset(); form.hidden=true; $('#addPo').hidden=false; };
   $('#addTp').onclick = ()=>{
     const t = {id:nextId(S.testPatches), jobId:j.id, clientName:j.clientName, season:j.season, address:'', dateTime:'', numTests:'1', areas:types(j).join(', '), whereText:'', paintType:'', withPw:false, notes:'', done:false, clientConfirmed:false, contactStatus:'1. TP Required', sortOrder:nextId(S.testPatches)};
     S.testPatches.push(t); put('testPatches', t, 0); openJob(j.id); soon();
