@@ -1650,9 +1650,9 @@ function openJob(id){
   if($('#dReport')) $('#dReport').onclick = ()=>reportDialog(j.id);
   if(!me.isOwner){ // Dexter's fields: the PM sees them but doesn't change them
     const lock = el=>{ el.disabled = true; el.title = 'Set by Dexter'; };
-    ['hrs','pwHrs','season','simonRef','startDate','startNote','confirmedDates','clientName','pwDate','flagHazardAnalysis','flagNextDoorFlyers','flagFinalPayment','flagPayrollHours','inSchedule','flagSimonJobsite','flagTpPaintOrdered','flagProjectPaintOrdered'].forEach(k=>$('#dBody').querySelectorAll(`[data-f="${k}"]`).forEach(lock));
-    $('#dBody').querySelectorAll('[data-type],[data-chip] [data-cv],[data-setstage],[data-p],[data-pick],[data-track] button,[data-track] input,[data-tp] .pl-edit input,[data-tp] .pl-edit textarea,[data-tp] .pl-edit button').forEach(lock);
-    $('#dBody').querySelectorAll('#addTp,#addPo,#poNew,[data-delpo],[data-deltp],[data-qtp],[data-qproj],[data-usesugg],#orderProj,.cc-addpaint').forEach(el=>el.style.display='none');
+    ['hrs','pwHrs','season','simonRef','startDate','startNote','confirmedDates','clientName','pwDate','flagHazardAnalysis','flagNextDoorFlyers','flagFinalPayment','flagPayrollHours','inSchedule','flagSimonJobsite'].forEach(k=>$('#dBody').querySelectorAll(`[data-f="${k}"]`).forEach(lock));
+    $('#dBody').querySelectorAll('[data-type],[data-chip] [data-cv],[data-setstage],[data-p]:not([data-p="orderedForTp"]):not([data-p="orderedForProject"]):not([data-p="tpOrderDate"]),[data-pick],[data-track] button,[data-track] input,[data-tp] [data-t="dateTime"],[data-tp] [data-t="address"]').forEach(lock);
+    $('#dBody').querySelectorAll('#addTp,#addPo,#poNew,[data-delpo],[data-deltp],[data-usesugg],.cc-addpaint').forEach(el=>el.style.display='none');
     const dj = $('#delJob'); if(dj) dj.style.display = 'none';
     const dd = $('#dDetails .grid'); if(dd) dd.insertAdjacentHTML('afterbegin','<div class="full hint">Name, dates, hours, timeline, category and job type are set by Dexter.</div>');
   }
@@ -2023,7 +2023,7 @@ function tpForm(t){
   return `<div class="sub" data-tp="${t.id}">
     <div class="row"><b>${esc(t.dateTime||'Date TBD')}</b><span class="muted">${esc([t.address, t.numTests?t.numTests+' tests':'', t.whereText].filter(Boolean).join(' · '))}</span><span class="spacer"></span>${t.clientConfirmed?'<span class="chip ok">Client approved</span>':t.deciding?'<span class="chip info">Client deciding</span>':t.done?'<span class="chip info">Done, awaiting client</span>':''}${me.isOwner?`<button class="btn sm danger" data-deltp="${t.id}">Remove</button>`:''}</div>
     <details class="pl-edit" ${t.dateTime&&t.address&&t.paintType?'':'open'}><summary>Appointment details</summary><div class="grid">
-      ${me.isOwner?bookedWeekHTML(t):'<div class="full hint">Dexter books the appointment. Use Report to Dexter if it needs to change.</div>'}
+      ${me.isOwner?bookedWeekHTML(t):'<div class="full hint">Dexter sets the date and address. Use Report to Dexter if they need to change. Fill in the rest as you do the patch.</div>'}
       <label class="field full"><span>Address</span><input type="text" data-t="address" value="${esc(t.address)}"></label>
       <label class="field"><span>Date / time</span><input type="text" data-t="dateTime" value="${esc(t.dateTime)}"></label>
       <label class="field"><span>Number of tests</span><input type="text" data-t="numTests" value="${esc(t.numTests)}"></label>
@@ -2293,7 +2293,7 @@ function markTpOrdered(ps){
   applyChanges(changes, ps.length===1 ? `Ordered: ${ps[0].tpGal||1} gal ${[ps[0].product, ps[0].colorName].filter(Boolean).join(' ')}.` : `${ps.length} test patch paint lines marked ordered.`);
 }
 function renderTP(){
-  const w = writeOK() && me.isOwner, rows = tpModel();
+  const w = writeOK(), rows = tpModel();
   const buy = rows.flatMap(r=>r.toBuy.map(p=>({p, r})));
   const gal = buy.reduce((s,x)=>s+num(x.p.tpGal||1),0);
   const needColour = rows.filter(r=>r.noColour.length);
@@ -2355,7 +2355,7 @@ function renderTP(){
     ${unbooked.length?`<details class="fold" open><summary><b>Not booked yet</b> <span class="muted">${unbooked.length} job${unbooked.length>1?'s':''}, soonest start first</span></summary>
       <div class="tablewrap"><table><tbody>${unbooked.map(r=>`<tr><td><a href="#" data-openjob="${r.j.id}"><b>${esc(r.j.clientName)}</b></a></td>
         <td class="muted nw">${esc(short(r.j.status))} · ${esc(short(r.j.timeline)||'no timeline')}${r.j.startNote?' · Start '+esc(r.j.startNote):''}</td><td>${paintState(r)}</td>
-        <td class="num">${w?`<button class="btn sm primary" data-book="${r.j.id}">Book</button>`:''}</td></tr>`).join('')}</tbody></table></div></details>`:''}
+        <td class="num">${w&&me.isOwner?`<button class="btn sm primary" data-book="${r.j.id}">Book</button>`:''}</td></tr>`).join('')}</tbody></table></div></details>`:''}
   </section>`;
 
   // Step 4: waiting on the client
@@ -2404,7 +2404,7 @@ function renderShop(){
   const gal = lines.reduce((s,l)=>s+num(l.qty),0);
   const groups = [];
   for(const l of lines){ const g = groups.find(x=>x.text===l.needText); if(g) g.items.push(l); else groups.push({text:l.needText, items:[l]}); }
-  const w = writeOK() && me.isOwner;
+  const w = writeOK();
   const row = l => `<tr data-job="${l.j.id}" class="click">
       ${w?`<td><input type="checkbox" data-shop="${l.p.id}" ${shopSel.has(l.p.id)?'checked':''} aria-label="Select"></td>`:''}
       <td><b>${esc(l.j.clientName)}</b><div class="muted">${esc(short(l.j.status))} · ${esc(short(l.j.timeline)||'no timeline')}</div></td>
