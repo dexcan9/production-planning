@@ -360,8 +360,37 @@ fieldset:disabled{opacity:.85}
   h1 small{display:none}
   header{position:static}
   .bar{gap:8px;padding:10px 12px}
-  .gsearch{order:10;flex:1 1 100%}
+  /* phone header: row 1 title, seasons, + Job; row 2 search, you, Data */
+  .bar h1{display:none}
+  #seasonTabs{order:2}
+  #addJob{order:3;margin-left:auto}
+  .bar .spacer,.sync{display:none}
+  .gsearch{order:10;flex:1 1 100%;min-width:0}
   .gsearch kbd{display:none}
+  .gsearch input{padding:6px 10px}
+  #whoBtn{order:4} #menuBtn{order:5}
+  .stats{flex-wrap:nowrap;overflow-x:auto;padding:0 12px 6px;gap:6px;scrollbar-width:none}
+  .stat{padding:2px 8px;flex:0 0 auto;white-space:nowrap}
+  .stat b{font-size:13px}
+  .stat span{font-size:11px}
+  /* filters: one swipeable row */
+  .filters{flex-wrap:nowrap;overflow-x:auto;padding:8px 12px;gap:6px;scrollbar-width:none}
+  .filters select{flex:0 0 auto;font-size:13px;padding:5px 6px;max-width:150px}
+  .filters .chk{flex:0 0 auto;white-space:nowrap;font-size:13px}
+  /* board: one column at a time, swipe to the next */
+  .board{scroll-snap-type:x mandatory;gap:8px;padding:0 2px 12px}
+  .col{flex:0 0 84vw;max-width:none;scroll-snap-align:start}
+  .col.empty-col{flex:0 0 96px;min-width:96px}
+  /* table: the columns that matter on a small screen, client stays pinned */
+  .jobtable th:nth-child(4),.jobtable td:nth-child(4),.jobtable th:nth-child(6),.jobtable td:nth-child(6),.jobtable th:nth-child(7),.jobtable td:nth-child(7),
+  .jobtable th:nth-child(9),.jobtable td:nth-child(9),.jobtable th:nth-child(11),.jobtable td:nth-child(11),.jobtable th:nth-child(13),.jobtable td:nth-child(13){display:none}
+  .jobtable td:first-child,.jobtable th:first-child{position:sticky;left:0;background:var(--panel);z-index:1;max-width:120px}
+  .jobtable th:first-child{z-index:2;background:#faf9f6}
+  .jobtable tfoot td{display:none} .jobtable tfoot td:first-child{display:table-cell}
+  /* client page */
+  .stagebar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .stagebar button{flex:0 0 auto}
+  main{padding-left:12px;padding-right:12px}
   .stats{flex-wrap:nowrap;overflow-x:auto;padding:0 12px 10px}
   .stat{flex:0 0 auto;padding:5px 10px}
   .filters{padding:10px 12px} main{padding:0 12px 40px}
@@ -1164,7 +1193,7 @@ function renderTable(){
   const val = (j,key)=> key==='startNote'? (startTime(j) ?? (j.startNote? 8e15 : 9e15)) : key==='checks'?checkedCount(j): key==='hrs'||key==='pwHrs'||key==='retailRate'? num(j[key]) : key==='status'? stageIndex(j.status) : String(j[key]??'').toLowerCase();
   const jobs = filteredJobs(ui.season).sort((a,b)=>{const A=val(a,k),B=val(b,k); return (A>B?1:A<B?-1:0)*d});
   const total = jobs.reduce((s,j)=>s+num(j.hrs),0);
-  $('#main').innerHTML = `<div class="tablewrap"><table><thead><tr>${cols.map(([key,l,n])=>`<th class="${n?'num':''}" data-sort="${key}">${l}${k===key?(d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>
+  $('#main').innerHTML = `<div class="tablewrap"><table class="jobtable"><thead><tr>${cols.map(([key,l,n])=>`<th class="${n?'num':''}" data-sort="${key}">${l}${k===key?(d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>
     ${jobs.map(j=>`<tr class="click" data-job="${j.id}">
       <td><b>${esc(j.clientName)}</b>${j.simonRef?` <span class="muted">#${esc(j.simonRef)}</span>`:''}</td>
       <td class="nw">${esc(short(j.status))}</td>
