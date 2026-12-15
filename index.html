@@ -355,6 +355,8 @@ td.soon,.tp-appt.soon .tp-date{color:var(--bad);font-weight:700}
 .menu button:hover{background:var(--bg)}
 .sync{font-size:12px;color:var(--muted);white-space:nowrap}
 #whoBtn{display:inline-flex;align-items:center;gap:6px}
+#previewBar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#fff4d6;border-bottom:1px solid #f0c75e;color:#6b4e00;padding:8px 16px;font-size:13px;position:sticky;top:0;z-index:20}
+#previewBar[hidden]{display:none}
 #whoBtn img{width:20px;height:20px;border-radius:50%}
 .hist{font-size:13px;border-left:2px solid var(--line);padding-left:10px;margin-top:6px}
 .hist div{margin-bottom:8px}
@@ -583,10 +585,12 @@ onAuthStateChanged(auth, u => { if (started && !u) return location.reload(); gat
       <button data-act="export">Download a backup (JSON)</button>
       <button data-act="copy">Copy backup to clipboard</button>
       <button data-act="import">Import a backup…</button>
+      <button data-act="asEditor" hidden>View as editor</button>
     </div>
   </div>
   <div class="stats" id="stats"></div>
 </header>
+<div id="previewBar" hidden></div>
 <div id="note"></div>
 <div class="filters" id="filters"></div>
 <nav class="mnav" id="mnav" aria-label="Views"></nav>
@@ -640,7 +644,7 @@ const FLAGS = [
 const COLS = {jobs:'jobs', paintOrders:'paint', testPatches:'patches', seasonFigures:'figures', variance:'variance', history:'history'};
 let S = {jobs:[], paintOrders:[], testPatches:[], seasonFigures:[], variance:[], history:[], extraSeasons:[]};
 let db = null, dbState = 'loading', readOnly = false;
-let me = {id:null, name:'', avatarUrl:'', isOwner:false, canEdit:false}, canWrite = null, userApi = null;
+let me = {id:null, name:'', avatarUrl:'', isOwner:false, canEdit:false, realOwner:false}, canWrite = null, userApi = null;
 function writeOK(){ return !!db && !readOnly && canWrite !== false; }
 let ui = {season: new Date().getFullYear() + (new Date().getMonth()>=9 ? 1 : 0), view:'board', jobsMode:'board', q:'', cat:'', tl:'', type:'', hideDone:true, sort:{key:'sortOrder',dir:1}, open:null};
 try{ Object.assign(ui, JSON.parse(localStorage.getItem(KEY+':ui')||'{}'), {open:null}); }catch(e){}
@@ -775,13 +779,18 @@ async function connect(){
 async function identify(){
   userApi = await claude.use('user').catch(()=>null);
   if(!userApi) return;
-  const m = await userApi.me(); me = {id:m.id, name:m.name, avatarUrl:m.avatarUrl, isOwner:m.isOwner, canEdit:m.canEdit};
+  const m = await userApi.me(); me = {id:m.id, name:m.name, avatarUrl:m.avatarUrl, isOwner:m.isOwner, canEdit:m.canEdit, realOwner:!!m.isOwner};
+  applyPreview();
   canWrite = await userApi.can('data.write');
   initAsk();
   if(canWrite===null && !me.canEdit && !me.isOwner) canWrite = null; // not told: let a refused write decide
   renderAll();
 }
-function roleLabel(){ return me.isOwner ? 'Owner' : me.canEdit ? 'Editor' : writeOK() ? 'Can edit jobs' : db ? 'View only' : ''; }
+// Owner preview: see the board the way an editor (the PM) does. Only the screen changes; your access does not.
+function previewOn(){ try{ return sessionStorage.getItem('pp_asEditor')==='1'; }catch(e){ return false; } }
+function applyPreview(){ if(!me.realOwner) return; if(previewOn()){ me.isOwner=false; me.canEdit=true; } else { me.isOwner=true; me.canEdit=true; } }
+function setPreview(on){ try{ on?sessionStorage.setItem('pp_asEditor','1'):sessionStorage.removeItem('pp_asEditor'); }catch(e){} applyPreview(); closeDrawer(); renderAll(); toast(on?'Showing the editor view.':'Back to the owner view.'); }
+function roleLabel(){ if(me.realOwner && previewOn()) return 'Editor view'; return me.isOwner ? 'Owner' : me.canEdit ? 'Editor' : writeOK() ? 'Can edit jobs' : db ? 'View only' : ''; }
 function saveMeta(){
   if(!writeOK()) return;
   dirty.add('meta/settings');
@@ -1108,6 +1117,11 @@ function renderHeader(){
   $('#addJob').style.display = w ? '' : 'none';
   $('#menuBtn').style.display = (me.isOwner||me.canEdit||w) ? '' : 'none';
   $('#menu [data-act="import"]').style.display = w ? '' : 'none';
+  const pv = me.realOwner && previewOn(), ae = $('#menu [data-act="asEditor"]');
+  ae.hidden = !me.realOwner; ae.textContent = pv ? 'Back to owner view' : 'View as editor';
+  if(me.realOwner) $('#menuBtn').style.display = '';
+  const bar = $('#previewBar'); bar.hidden = !pv;
+  if(pv) bar.innerHTML = `<span><b>Editor view.</b> This is what an editor (your PM) sees. Your owner access hasn't changed, and edits you make here still save.</span><button class="btn sm" id="pvExit">Back to owner view</button>`, $('#pvExit').onclick=()=>setPreview(false);
   const who = $('#who'); who.textContent = '';
   if(me.avatarUrl){ const im=document.createElement('img'); im.src=me.avatarUrl; im.alt=''; who.appendChild(im); }
   const narrow = matchMedia('(max-width:640px)').matches;
@@ -1245,26 +1259,27 @@ function renderTable(){
 
 // ---------- paint orders ----------
 function jobName(id){ const j=S.jobs.find(x=>x.id===id); return j?j.clientName:'' }
-function renderPaint(){
-  const lines = S.paintOrders.filter(p=>p.season===ui.season).sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0));
-  const needTp = lines.filter(p=>!p.orderedForTp && num(p.tpGal)>0).length;
-  const needProj = lines.filter(p=>!p.orderedForProject).length;
-  $('#main').innerHTML = `<div class="shop-head">${shopModes()}<span class="muted">${lines.length} line${lines.length===1?'':'s'} · ${ui.season}</span></div><p class="hint">Every paint line for the season, one per colour or product. <b>Suggested project gal</b> = 30% of the SIMON figure less the 1 test patch gallon (never below 0). It never overwrites a project figure you entered. ${needTp} line(s) still need test patch paint ordered; ${needProj} still need project paint ordered.</p>
-  <div class="tablewrap"><table><thead><tr><th>Client</th><th>Product</th><th>Finish</th><th>Colour</th><th>Details</th><th class="num">SIMON gal</th><th class="num">Suggested</th><th class="num">Project gal</th><th class="num">TP gal</th><th>TP ordered</th><th>TP order date</th><th>Project ordered</th></tr></thead><tbody>
-  ${lines.map(p=>`<tr class="click" data-job="${p.jobId||''}" data-po="${p.id}">
-    <td><b>${esc(p.client||jobName(p.jobId))}</b>${!S.jobs.find(j=>j.id===p.jobId)?' <span class="chip bad">not linked</span>':''}</td>
-    <td>${esc(p.product)}</td><td>${esc(p.gloss)}</td><td>${esc(p.colorName)} <span class="muted">${esc(p.colorNum)}</span></td><td class="muted">${esc(p.details)}</td>
-    <td class="num">${esc(p.simonGal)}</td><td class="num muted">${esc(suggestedProjectGal(p.simonGal))}</td><td class="num">${esc(p.projectGal)}</td><td class="num">${esc(p.tpGal)}</td>
-    <td><input type="checkbox" data-pflag="orderedForTp" data-id="${p.id}" ${p.orderedForTp?'checked':''}></td>
-    <td>${esc(p.tpOrderDate)}</td>
-    <td><input type="checkbox" data-pflag="orderedForProject" data-id="${p.id}" ${p.orderedForProject?'checked':''}></td></tr>`).join('') || `<tr><td colspan="12" class="empty">No paint order lines for ${ui.season}. Add them from a job.</td></tr>`}
-  </tbody></table></div>`;
-  $('#main').querySelectorAll('[data-pflag]').forEach(cb=>{
-    cb.disabled = !writeOK();
-    cb.onclick = e=>e.stopPropagation();
-    cb.onchange = ()=>{ const p=S.paintOrders.find(x=>x.id===+cb.dataset.id); p[cb.dataset.pflag]=cb.checked; put('paintOrders',p,0); renderHeader(); };
-  });
-  wireShopModes();
+// Season history: gallons ordered so far, by product.
+function seasonTotalsHTML(){
+  const rows = new Map();
+  for(const p of S.paintOrders){
+    const j = S.jobs.find(x=>x.id===p.jobId);
+    if((j?j.season:p.season)!==ui.season) continue;
+    const tp = p.orderedForTp ? num(p.tpGal) : 0;
+    const pr = p.orderedForProject ? num(projQty(p).q) : 0;
+    if(!tp && !pr) continue;
+    const k = properProduct(p.product) || 'No product named';
+    const r = rows.get(k.toLowerCase()) || {name:k, tp:0, pr:0, jobs:new Set()};
+    r.tp+=tp; r.pr+=pr; r.jobs.add(p.jobId); rows.set(k.toLowerCase(), r);
+  }
+  const list = [...rows.values()].sort((a,b)=>(b.tp+b.pr)-(a.tp+a.pr));
+  const tTp = list.reduce((s,r)=>s+r.tp,0), tPr = list.reduce((s,r)=>s+r.pr,0);
+  return `<details class="fold" style="margin-top:18px"><summary><h3 class="todo-sec" style="display:inline-flex">${ui.season} season paint totals <span>${fmtH(tTp+tPr)} gal ordered</span></h3></summary>
+    ${list.length?`<div class="tablewrap"><table class="seasontot"><thead><tr><th>Product</th><th class="num">Jobs</th><th class="num">Test patch gal</th><th class="num">Project gal</th><th class="num">Total gal</th></tr></thead><tbody>
+    ${list.map(r=>`<tr><td>${esc(r.name)}</td><td class="num">${r.jobs.size}</td><td class="num">${fmtH(r.tp)}</td><td class="num">${fmtH(r.pr)}</td><td class="num"><b>${fmtH(r.tp+r.pr)}</b></td></tr>`).join('')}
+    </tbody><tfoot><tr><td><b>All products</b></td><td></td><td class="num"><b>${fmtH(tTp)}</b></td><td class="num"><b>${fmtH(tPr)}</b></td><td class="num"><b>${fmtH(tTp+tPr)}</b></td></tr></tfoot></table></div>
+    <p class="hint">Only paint marked ordered counts. Project gallons are the project figure, or the suggestion where none was entered.</p>`
+    :'<p class="muted">No paint marked ordered for this season yet.</p>'}</details>`;
 }
 
 // ---------- percentages ----------
@@ -2060,12 +2075,11 @@ function renderTP(){
 }
 
 function shopModes(){
-  return `<div class="seg2">${[['tp','Test patches'],['project','Project paint'],['all','All paint lines']].map(([k,l])=>`<button data-shopmode="${k}" class="${ui.shop===k?'on':''}">${l}</button>`).join('')}</div>`;
+  return `<div class="seg2">${[['tp','Test patches'],['project','Project paint']].map(([k,l])=>`<button data-shopmode="${k}" class="${ui.shop===k?'on':''}">${l}</button>`).join('')}</div>`;
 }
 function wireShopModes(){ $('#main').querySelectorAll('[data-shopmode]').forEach(b=>b.onclick=()=>{ ui.shop=b.dataset.shopmode; shopSel.clear(); renderShop(); }); }
 function renderShop(){
   if(ui.shop==='tp') return renderTP();
-  if(ui.shop==='all') return renderPaint();
   const lines = shopLines();
   for(const id of [...shopSel]) if(!lines.some(l=>l.p.id===id)) shopSel.delete(id);
   const gal = lines.reduce((s,l)=>s+num(l.qty),0);
@@ -2094,7 +2108,8 @@ function renderShop(){
     ${done.length?`<details class="fold" style="margin-top:18px"><summary><h3 class="todo-sec" style="display:inline-flex">Already ordered <span>${done.length} line${done.length>1?'s':''}</span></h3></summary>
       <div class="tablewrap"><table><thead><tr><th>Job</th><th>Product</th><th>Colour</th><th class="num">Qty</th>${ui.shop==='tp'?'<th>Ordered</th>':''}</tr></thead><tbody>
       ${done.map(p=>`<tr data-job="${p.jobId}" class="click"><td>${esc(p.client||jobName(p.jobId))}</td><td>${esc(p.product)} ${esc(p.gloss)}</td><td>${esc(p.colorName)} <span class="muted">${esc(p.colorNum)}</span></td><td class="num">${esc(ui.shop==='tp'?p.tpGal:p.projectGal)}</td>${ui.shop==='tp'?`<td>${esc(p.tpOrderDate||'')}</td>`:''}</tr>`).join('')}
-      </tbody></table></div></details>`:''}`;
+      </tbody></table></div></details>`:''}
+    ${ui.shop==='project'?seasonTotalsHTML():''}`;
   wireShopModes();
   $('#main').querySelectorAll('[data-book]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); openJob(+b.dataset.book); $('#addTp')?.click(); });
   $('#main').querySelectorAll('[data-shop]').forEach(cb=>{ cb.onclick=e=>e.stopPropagation(); cb.onchange=()=>{ const id=+cb.dataset.shop; cb.checked?shopSel.add(id):shopSel.delete(id); renderShop(); }; });
@@ -2259,6 +2274,7 @@ $('#menu').addEventListener('click',e=>{
   if(b.dataset.act==='export') exportJSON();
   if(b.dataset.act==='copy') copyJSON();
   if(b.dataset.act==='import') $('#importFile').click();
+  if(b.dataset.act==='asEditor') setPreview(!previewOn());
 });
 
 // ---------- client search (top bar, every tab) ----------
@@ -2328,7 +2344,7 @@ document.addEventListener('keydown', e=>{
 function renderMain(){
   if(dbState==='loading' && !S.jobs.length){ $('#main').innerHTML='<div class="empty">Loading the board…</div>'; return; }
   if(dbState!=='loading' && !S.jobs.length && ['todo','board','table'].includes(ui.view)){ $('#main').innerHTML = writeOK() ? '<div class="empty">No jobs yet. Use + Job to add one, or Data, then Import a backup.</div>' : '<div class="empty">This board is only open to its owner and Production Manager. Ask the owner for Editor access.</div>'; return; }
-  ({todo:renderTodo, shop:renderShop, board:renderBoard, table:renderTable, paint:()=>{ ui.view='shop'; ui.shop='all'; renderAll(); }, tp:renderShop, pct:renderPct})[ui.view]();
+  ({todo:renderTodo, shop:renderShop, board:renderBoard, table:renderTable, paint:()=>{ ui.view='shop'; ui.shop='project'; renderAll(); }, tp:renderShop, pct:renderPct})[ui.view]();
 }
 function renderAll(){ renderHeader(); $('#filters').innerHTML=''; renderFilters(); renderMain(); }
 
