@@ -1102,7 +1102,7 @@ function renderPct(){
       <hr style="border:none;border-top:1px solid var(--line);margin:12px 0">
       <span class="muted">Adjusted cost %</span><div class="big" id="adjPct">${have?adj.toFixed(2)+'%':'—'}</div>
       <span class="muted">(labour + paint − quoting variance ${money(variance)}) ÷ produced revenue</span>
-      <p class="hint">The bonus ladder is not built in. The first ladder (paying from a 43% threshold) has been revised. Check the current Production Manager proposal.</p></div>
+      <p class="hint">The bonus ladder pays from a <b>42%</b> threshold. The ladder's tiers are not built in: check the current Production Manager proposal.</p></div>
     <div class="box"><h3 class="section-title" style="margin-top:0">Quoting variance, ${ui.season}</h3>
       <p class="hint">Dexter only, by closeout. Underquoted jobs only: minimum wage top-ups, extra pieces, rework from missed scope, and paint overruns from the same scope. Overquoted jobs stay in full.</p>
       ${flagged.length?`<table><tbody>${flagged.map(j=>`<tr class="click" data-job="${j.id}"><td>${esc(j.clientName)}</td><td class="num">${money(num(j.quotingVarianceAmount))}</td><td class="muted">${esc(j.quotingVarianceNote)}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">No jobs flagged. Flag one from its job card.</p>'}
