@@ -80,6 +80,7 @@ main{padding:0 16px 40px}
 .card.closed .next{color:#9fc3e0}
 .card.closed .gate{color:#e0b46a}
 .card.closed .prog{background:#4b535a}
+.next.gate{color:var(--bad,#c62828);font-weight:600}
 .gate{margin-top:6px;font-size:11px;color:var(--warn);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* Tables */
 .tablewrap{overflow-x:auto;background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow)}
@@ -845,8 +846,8 @@ function orderProject(j){
   const pos = S.paintOrders.filter(p=>p.jobId===j.id && !p.orderedForProject);
   applyChanges([...pos.map(p=>['paintOrders',p,{orderedForProject:true}]),['jobs',j,{flagProjectPaintOrdered:true}]],'Project paint marked ordered.');
 }
-function stepsHTML(steps, j, max=99, all=steps){
-  const li = (st)=>{ const i = all.indexOf(st); return `<li class="pri${st.pri} go" data-go="${j.id}:${i}" tabindex="0" role="button" title="Open and go to this item"><div class="t">${esc(st.text)}${st.why?`<small>${esc(st.why)}</small>`:''}${stepInfoHTML(j, st.info)}</div>${st.btn && (writeOK()||st.btn.open)?`<button class="btn sm ${st.pri===0?'primary':''}" data-step="${j.id}:${i}">${esc(st.btn.label)}</button>`:''}</li>`; };
+function stepsHTML(steps, j, max=99, all=steps, info=true){
+  const li = (st)=>{ const i = all.indexOf(st); return `<li class="pri${st.pri} go" data-go="${j.id}:${i}" tabindex="0" role="button" title="Open and go to this item"><div class="t">${esc(st.text)}${st.why?`<small>${esc(st.why)}</small>`:''}${info?stepInfoHTML(j, st.info):''}</div>${st.btn && (writeOK()||st.btn.open)?`<button class="btn sm ${st.pri===0?'primary':''}" data-step="${j.id}:${i}">${esc(st.btn.label)}</button>`:''}</li>`; };
   const top = steps.slice(0,max).map(li).join(''), rest = steps.slice(max).map(li).join('');
   return `<ul class="steps">${top}</ul>${rest?`<details class="more"><summary>${steps.length-max} more step${steps.length-max>1?'s':''}</summary><ul class="steps">${rest}</ul></details>`:''}`;
 }
@@ -981,19 +982,15 @@ function renderHeader(){
   $('#seasonTabs').innerHTML = seasons().map(s=>`<button class="tab ${s===ui.season?'on':''}" data-season="${s}">${s}</button>`).join('')
     + (w?`<button class="tab" data-newseason title="Add a season">+</button>`:'');
   const fixNow = S.jobs.filter(j=>j.season===ui.season && jobSteps(j).some(x=>x.pri===0)).length;
-  const views = [['todo','To do'+(fixNow?`<span class="n">${fixNow}</span>`:'')],['board','Board'],['table','Table'],['shop','Test patches & paint'],['paint','Paint orders']].concat((me.isOwner||me.canEdit)?[['pct','Percentages']]:[]);
+  const views = [['todo','To do'+(fixNow?`<span class="n">${fixNow}</span>`:'')],['board','Board'],['table','Table'],['shop','Paint & test patches']].concat((me.isOwner||me.canEdit)?[['pct','Percentages']]:[]);
   $('#viewTabs').innerHTML = views.map(([k,l])=>`<button class="tab ${ui.view===k?'on':''}" data-view="${k}">${l}</button>`).join(''); // labels are fixed text
-  $('#mnav').innerHTML = views.map(([k,l])=>`<button class="${ui.view===k?'on':''}" data-view="${k}">${l.replace('Test patches & paint','Patches & paint').replace('class="n"','class="n"')}</button>`).join('');
+  $('#mnav').innerHTML = views.map(([k,l])=>`<button class="${ui.view===k?'on':''}" data-view="${k}">${l.replace('Paint & test patches','Paint')}</button>`).join('');
   const all = S.jobs, cur = S.jobs.filter(j=>j.season===ui.season);
   const open = js=>js.filter(j=>!isDone(j)).reduce((s,j)=>s+num(j.hrs),0);
   const tot = js=>js.reduce((s,j)=>s+num(j.hrs),0);
-  const readyFlags = cur.filter(j=>stageIndex(j.status)===4 && readyIssues(j).length).length;
-  const colourJobs = cur.filter(j=>!isDone(j) && stageIndex(j.status)<6 && unpicked(j).length).length;
   $('#stats').innerHTML = `
     <div class="stat" title="Quoted hours of jobs not yet Completed or Closed"><b>${fmtH(open(cur))} h</b><span>work left of ${fmtH(tot(cur))} h</span></div>
     <div class="stat"><b>${cur.filter(j=>!isDone(j)).length}</b><span>open jobs of ${cur.length}</span></div>
-    <button class="stat ${readyFlags?'alertish':''}" data-goto="todo" title="Jobs at Ready that are missing colour, washing or paint"><b>${readyFlags}</b><span>at Ready with gaps</span></button>
-    <button class="stat ${colourJobs?'alertish':''}" data-goto="todo" title="Jobs with at least one colour still to pick"><b>${colourJobs}</b><span>need colours</span></button>
     <div class="stat"><b>${cur.filter(j=>j.timeline==='0. ASAP' && !isDone(j)).length}</b><span>open ASAP</span></div>`;
   $('#stats').querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>{ ui.view=b.dataset.goto; savePrefs(); renderAll(); });
 }
@@ -1042,8 +1039,7 @@ function cardHTML(j){
       ${j.startNote?`<div class="meta"><b>Start:</b> ${esc(j.startNote)}</div>`:''}
       ${j.confirmedDates?`<div class="meta">📅 ${esc(j.confirmedDates)}</div>`:''}
       <div class="chips">${chips.join('')}</div>
-      ${issues.length?`<div class="gate">⚠ Ready gate: ${esc(issues.join(', '))}</div>`:''}
-      ${(()=>{ const n=jobSteps(j)[0]; return n?`<div class="next">Next: ${esc(n.text)}</div>`:''; })()}
+      ${(()=>{ const n=jobSteps(j)[0]; return n?`<div class="next${issues.length?' gate':''}">${issues.length?'⚠ ':'Next: '}${esc(n.text)}${issues.length>1?` <span class="muted">+${issues.length-1} more</span>`:''}</div>`:''; })()}
       <div class="prog" title="${checkedCount(j)} of ${FLAGS.length} checks"><i style="width:${pct}%"></i></div>
     </div></div>`;
 }
@@ -1118,7 +1114,7 @@ function renderPaint(){
   const lines = S.paintOrders.filter(p=>p.season===ui.season).sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0));
   const needTp = lines.filter(p=>!p.orderedForTp && num(p.tpGal)>0).length;
   const needProj = lines.filter(p=>!p.orderedForProject).length;
-  $('#main').innerHTML = `<p class="hint">One line per colour or product. <b>Suggested project gal</b> = 30% of the SIMON figure less the 1 test patch gallon (never below 0). It never overwrites a project figure you entered. ${needTp} line(s) still need test patch paint ordered; ${needProj} still need project paint ordered.</p>
+  $('#main').innerHTML = `<div class="shop-head">${shopModes()}<span class="muted">${lines.length} line${lines.length===1?'':'s'} · ${ui.season}</span></div><p class="hint">Every paint line for the season, one per colour or product. <b>Suggested project gal</b> = 30% of the SIMON figure less the 1 test patch gallon (never below 0). It never overwrites a project figure you entered. ${needTp} line(s) still need test patch paint ordered; ${needProj} still need project paint ordered.</p>
   <div class="tablewrap"><table><thead><tr><th>Client</th><th>Product</th><th>Finish</th><th>Colour</th><th>Details</th><th class="num">SIMON gal</th><th class="num">Suggested</th><th class="num">Project gal</th><th class="num">TP gal</th><th>TP ordered</th><th>TP order date</th><th>Project ordered</th></tr></thead><tbody>
   ${lines.map(p=>`<tr class="click" data-job="${p.jobId||''}" data-po="${p.id}">
     <td><b>${esc(p.client||jobName(p.jobId))}</b>${!S.jobs.find(j=>j.id===p.jobId)?' <span class="chip bad">not linked</span>':''}</td>
@@ -1133,25 +1129,7 @@ function renderPaint(){
     cb.onclick = e=>e.stopPropagation();
     cb.onchange = ()=>{ const p=S.paintOrders.find(x=>x.id===+cb.dataset.id); p[cb.dataset.pflag]=cb.checked; put('paintOrders',p,0); renderHeader(); };
   });
-}
-
-// ---------- test patches ----------
-function renderTP(){
-  const rows = S.testPatches.filter(t=>t.season===ui.season).sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0));
-  $('#main').innerHTML = `<p class="hint">A test patch counts as done when the client has confirmed the colour.</p>
-  <div class="tablewrap"><table><thead><tr><th>Client</th><th>Address</th><th>When</th><th class="num">Tests</th><th>Areas</th><th>Where</th><th>Paint</th><th>With PW</th><th>Status</th><th>Done</th><th>Client confirmed</th><th>Notes</th></tr></thead><tbody>
-  ${rows.map(t=>`<tr class="click" data-job="${t.jobId||''}">
-    <td><b>${esc(t.clientName)}</b></td><td>${esc(t.address)}</td><td>${esc(t.dateTime)}</td><td class="num">${esc(t.numTests)}</td><td>${esc(t.areas)}</td><td>${esc(t.whereText)}</td><td class="muted">${esc(t.paintType)}</td>
-    <td>${t.withPw?'Yes':''}</td><td>${esc(noNum(t.contactStatus))}</td>
-    <td><input type="checkbox" data-tflag="done" data-id="${t.id}" ${t.done?'checked':''}></td>
-    <td><input type="checkbox" data-tflag="clientConfirmed" data-id="${t.id}" ${t.clientConfirmed?'checked':''}></td>
-    <td class="muted">${esc(t.notes)}</td></tr>`).join('') || `<tr><td colspan="12" class="empty">No test patches for ${ui.season}. Add them from a job.</td></tr>`}
-  </tbody></table></div>`;
-  $('#main').querySelectorAll('[data-tflag]').forEach(cb=>{
-    cb.disabled = !writeOK();
-    cb.onclick = e=>e.stopPropagation();
-    cb.onchange = ()=>{ const t=S.testPatches.find(x=>x.id===+cb.dataset.id); t[cb.dataset.tflag]=cb.checked; put('testPatches',t,0); };
-  });
+  wireShopModes();
 }
 
 // ---------- percentages ----------
@@ -1204,7 +1182,7 @@ function openJob(id){
   <div id="ccard">${clientCardHTML(j)}</div>
   <nav class="dnav" aria-label="Sections">${[['dSteps','Next steps'],['dLog','Log'],['dPaint','Paint'],['dTp','Test patch'],['dPrep','Prep'],['dDetails','Details'],['dPay','Payment'],['dHist','History']].map(([id,l])=>`<a href="#${id}" data-dnav="${id}">${l}</a>`).join('')}</nav>
   <div id="focusbar"></div>
-  <div id="dSteps">${(()=>{ const st=jobSteps(j); return st.length?`<div class="nextbox"><b>Next steps</b>${stepsHTML(st,j)}</div>`:'<div class="tp-ok">Nothing waiting on this job.</div>'; })()}</div>
+  <div id="dSteps">${(()=>{ const st=jobSteps(j); return st.length?`<div class="nextbox"><b>Next steps</b>${stepsHTML(st,j,99,st,false)}</div>`:'<div class="tp-ok">Nothing waiting on this job.</div>'; })()}</div>
 
   <fieldset id="dLog"><legend>Client log</legend>
     <div class="log-add"><textarea id="logText" rows="2" placeholder="Call notes, what the client said, decisions… (Ctrl+Enter to add)"></textarea><button class="btn primary" id="logAdd">Add note</button></div>
@@ -1215,7 +1193,7 @@ function openJob(id){
     <div id="poList">${pos.map(poForm).join('')}</div>
     <button class="btn primary sm" id="addPo" style="margin-top:8px">+ Add paint selection</button>
     ${newPaintFormHTML(j)}
-    <div class="checks" style="margin-top:10px">${FLAGS.slice(2,4).map(flagBox(j)).join('')}</div></fieldset>
+    ${pos.length?'':`<div class="checks" style="margin-top:10px">${FLAGS.slice(2,4).map(flagBox(j)).join('')}</div>`}</fieldset>
 
   <fieldset id="dTp"><legend>Test patch</legend>
     <div class="grid"><label class="field"><span>Test patch status</span>${sel('tpStatus',TP,j.tpStatus)}</label></div>
@@ -1234,7 +1212,6 @@ function openJob(id){
     <label class="field full"><span>Address</span><input type="text" data-f="address" value="${esc(j.address||'')}" placeholder="${esc(clientAddress(j)||'Street, town')}"></label>
     <label class="field"><span>Phone</span><input type="tel" data-f="phone" value="${esc(j.phone||'')}"></label>
     <label class="field"><span>Email</span><input type="email" data-f="email" value="${esc(j.email||'')}"></label>
-    <label class="field"><span>Stage</span>${sel('status',STAGES,j.status,false)}</label>
     <label class="field"><span>Season</span><input type="number" data-f="season" value="${esc(j.season)}"></label>
     <label class="field"><span>Timeline</span>${sel('timeline',TIMELINES,j.timeline)}</label>
     <label class="field"><span>Category</span>${sel('category',CATEGORIES,j.category)}</label>
@@ -1279,7 +1256,6 @@ function clientCardHTML(j){
   const tpApproved = j.tpStatus==='4. TP Approved';
   const chips = [];
   chips.push(tpApproved ? '<span class="chip ok">Colour confirmed</span>' : `<span class="chip warn">${esc(short(j.tpStatus)||'Test patch not set')}</span>`);
-  const unp = unpicked(j).length; if(unp) chips.push(`<span class="chip bad">${unp} colour${unp>1?'s':''} not picked</span>`);
   if(j.pwStatus && j.pwStatus!=='0. No PW Req') chips.push(`<span class="chip ${j.pwStatus==='3. PW Completed'?'ok':j.pwStatus==='2. PW Scheduled'?'info':'warn'}">${esc(short(j.pwStatus))}${j.pwHrs?' · '+esc(j.pwHrs)+' h':''}</span>`);
   if(pos.length) chips.push(pos.every(p=>p.orderedForProject)||j.flagProjectPaintOrdered ? '<span class="chip ok">Project paint ordered</span>' : `<span class="chip ${tpApproved?'bad':''}">Project paint not ordered</span>`);
   chips.push(j.inSchedule ? '<span class="chip ok">In SIMON schedule</span>' : '<span class="chip">Not in SIMON schedule</span>');
@@ -1291,20 +1267,21 @@ function clientCardHTML(j){
   return `<div class="cc">
     <div class="cc-top"><b>${fmtH(num(j.hrs))} h</b> · ${esc(j.jobType||'type not set')} · <span class="chip" style="background:${TL_COLOR[j.timeline]||'#90a4ae'};color:#fff">${esc(short(j.timeline)||'no timeline')}</span> · ${esc(j.category||'no category')}${j.simonRef?` · SIMON #${esc(j.simonRef)}`:''}</div>
     <div class="cc-contact">${contact.length ? contact.join('') : `<a href="#dDetails" data-dnav="dDetails" class="muted">+ Add address, phone and email</a>`}</div>
-    <div class="cc-grid">
-      <div><span>Tentative start</span>${esc(j.startNote||'—')}</div>
-      <div><span>Client date notes</span>${esc(j.confirmedDates||'—')}</div>
-      <div class="wide"><span>Special conditions</span>${esc(j.specialConditions||'—')}</div>
-    </div>
+    ${j.startNote||j.confirmedDates||j.specialConditions?`<div class="cc-grid">
+      ${j.startNote?`<div><span>Tentative start</span>${esc(j.startNote)}</div>`:''}
+      ${j.confirmedDates?`<div><span>Client date notes</span>${esc(j.confirmedDates)}</div>`:''}
+      ${j.specialConditions?`<div class="wide"><span>Special conditions</span>${esc(j.specialConditions)}</div>`:''}
+    </div>`:''}
     <div class="cc-paint"><span>Paint selections</span>${pos.length ? pos.map(p=>`<div>${p.details?`<b>${esc(String(p.details).split(/[:(]/)[0].slice(0,40))}</b>: `:''}${esc(paintName(p))}${colourName(p)?` · <span class="tp-col">${esc(colourName(p))}</span>`:' · <span class="chip bad">colour not picked</span>'}</div>`).join('') : '<div class="muted">None yet.</div>'}${writeOK()?`<a href="#" class="cc-addpaint" data-addpaint>+ Add paint selection</a>`:''}</div>
     <div class="chips">${chips.join('')}</div></div>`;
 }
 function paintSummaryHTML(j, pos){
-  if(!pos.length) return '<div class="hint">No paint lines yet. Add one per product and colour from SIMON\'s Math page.</div>';
+  if(!pos.length) return '<div class="hint">No paint selections yet. Add one per product and colour from SIMON\'s Math page.</div>';
   const open = pos.filter(p=>!p.orderedForProject && num(projQty(p).q)>0);
   const tot = open.reduce((s,p)=>s+num(projQty(p).q),0);
   const tpApproved = j.tpStatus==='4. TP Approved';
   if(!open.length) return '<div class="tp-ok">All project paint is ordered.</div>';
+  if(open.length===1) return '';
   return `<div class="ps ${tpApproved?'go':''}"><div><b>Project paint to order: ${fmtH(tot)} gal</b> across ${open.length} line${open.length>1?'s':''}
     <div class="hint">${tpApproved ? 'The colour is confirmed: order it now so it is on site before the crew starts.' : 'Order once the client confirms the colour at the test patch.'}</div></div>
     ${writeOK()?`<div class="ps-a"><button class="btn sm" id="copyProj">Copy order</button><button class="btn sm ${tpApproved?'primary':''}" id="orderProj">Mark all ordered</button></div>`:''}</div>`;
@@ -1591,59 +1568,6 @@ function shopLines(){
 function orderedLog(){
   return S.paintOrders.filter(p=>{ const j=S.jobs.find(x=>x.id===p.jobId); return j && j.season===ui.season && (ui.shop==='tp'? p.orderedForTp : p.orderedForProject); });
 }
-function tpCards(){
-  const cards = [];
-  for(const j of S.jobs.filter(x=>x.season===ui.season && stageIndex(x.status)<6)){
-    const tps = S.testPatches.filter(t=>t.jobId===j.id).sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0));
-    const approved = j.tpStatus==='4. TP Approved';
-    const needs = !approved && (['1. TP Required','2. TP Scheduled','3. TP Completed'].includes(j.tpStatus) || (!j.tpStatus && stageIndex(j.status)<=2));
-    if(!tps.length){ if(needs) cards.push({j, t:null, group:'Not booked yet', first:true, done:false}); continue; }
-    tps.forEach((t,i)=>{
-      const d = String(t.dateTime||'').trim(), dated = d && !/^tbd$/i.test(d);
-      const ts = dated ? Date.parse(d.replace(/(\d)(st|nd|rd|th)\b/,'$1')+' '+j.season) : NaN;
-      const done = approved || (t.done && t.clientConfirmed);
-      cards.push({j, t, first:i===0, done, group: done ? 'Done' : dated ? d : 'No date yet', ts: isFinite(ts)? ts : null});
-    });
-  }
-  return cards;
-}
-function tpCardsHTML(cards, lines){
-  const toBuy = new Set(lines.map(l=>l.p.id)), w = writeOK();
-  const rank = c => c.group==='Done' ? 4e15 : c.group==='Not booked yet' ? 3e15 : c.group==='No date yet' ? 2e15 : (c.ts ?? 1e15);
-  const groups = [];
-  [...cards].sort((a,b)=>rank(a)-rank(b) || String(a.j.clientName).localeCompare(b.j.clientName)).forEach(c=>{
-    const g = groups.find(x=>x.name===c.group); if(g) g.items.push(c); else groups.push({name:c.group, items:[c]});
-  });
-  const paintRows = c => {
-    if(!c.first) return '';
-    const ps = S.paintOrders.filter(p=>p.jobId===c.j.id && (num(p.tpGal)>0 || p.orderedForTp));
-    if(!ps.length) return `<div class="hint" style="margin-top:6px">No test patch paint listed. Add paint lines from SIMON's Math page.</div>`;
-    return `<ul class="steps">${ps.map(p=>{
-      const buy = toBuy.has(p.id);
-      const status = p.orderedForTp ? `<span class="chip ok">Ordered${p.tpOrderDate && p.tpOrderDate!=='-'?' '+esc(p.tpOrderDate):''}</span>` : !colourPicked(p) ? '<span class="chip bad">Colour not picked</span>' : buy ? '<span class="chip warn">To buy</span>' : '';
-      return `<li><div class="t">${w&&buy?`<input type="checkbox" data-shop="${p.id}" ${shopSel.has(p.id)?'checked':''} aria-label="Select to mark ordered"> `:''}<b>${esc(p.tpGal||'1')} gal</b> ${esc([p.product,p.gloss].filter(Boolean).join(' '))}${p.colorName||p.colorNum?' · '+esc([p.colorName,p.colorNum].filter(Boolean).join(' ')):''}${p.details?`<small>${esc(p.details)}</small>`:''}</div>${status}</li>`;
-    }).join('')}</ul>`;
-  };
-  const card = c => {
-    const j = c.j, t = c.t;
-    const meta = t ? [t.address, t.numTests?`${t.numTests} test${String(t.numTests)==='1'?'':'s'}`:'', t.areas, t.whereText?'on '+t.whereText:'', t.paintType, t.withPw?'with pressure wash visit':''].filter(Boolean).join(' · ') : '';
-    return `<div class="tj"><div class="bar" style="background:${TL_COLOR[j.timeline]||'#90a4ae'}"></div><div class="in">
-      <div class="tj-head" data-job="${j.id}"><b>${esc(j.clientName)}</b><span>${t?esc(String(t.dateTime||'').trim()||'No date yet')+' · ':''}${esc(short(j.status))} · ${esc(short(j.timeline)||'no timeline')}${j.startNote?' · Start: '+esc(j.startNote):''}</span></div>
-      ${meta?`<div class="meta" style="margin-top:3px">${esc(meta)}</div>`:''}
-      ${t&&t.notes?`<div class="hint" style="margin-top:3px">${esc(t.notes)}</div>`:''}
-      <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;align-items:center">
-        ${t?`<label class="chk"><input type="checkbox" data-tpdone="${t.id}" ${t.done?'checked':''}> Test patch done</label>
-             <label class="chk"><input type="checkbox" data-tpconf="${t.id}" ${t.clientConfirmed||j.tpStatus==='4. TP Approved'?'checked':''}> Client confirmed colour</label>`
-           : (w?`<button class="btn sm primary" data-book="${j.id}">Book appointment</button>`:'<span class="muted">Not booked yet</span>')}
-      </div>
-      ${paintRows(c)}</div></div>`;
-  };
-  if(!groups.length) return '<div class="empty">No test patches needed right now.</div>';
-  return groups.map(g=>{
-    const head = `<h3 class="shop-date" style="display:inline-block">${esc(g.name)} <span>${g.items.length} ${g.name==='Not booked yet'?'job':'appointment'}${g.items.length>1?'s':''}</span></h3>`;
-    return g.name==='Done' ? `<details class="fold"><summary>${head}</summary>${g.items.map(card).join('')}</details>` : head + g.items.map(card).join('');
-  }).join('');
-}
 // ---------- Test patches: one clear flow per job — pick colour, order paint, book and do the patch, client confirms ----------
 function tpNeeds(j){
   if(stageIndex(j.status)>=6 || j.tpStatus==='4. TP Approved') return false;
@@ -1700,10 +1624,9 @@ function renderTP(){
     : r.toBuy.length ? `<span class="chip warn">${r.toBuy.length} to order</span>` : '<span class="chip ok">Paint ordered ✓</span>';
 
   let html = `<div class="shop-head">
-      <div class="seg2"><button data-shopmode="tp" class="on">Test patches</button><button data-shopmode="project">Project paint</button></div>
+      ${shopModes()}
       <span class="muted">${rows.length} job${rows.length===1?'':'s'} need a test patch · ${ui.season}</span></div>
-    <div class="tp-flow">${steps.map(([id,n,label,count,unit])=>`<button class="tp-step ${count?'':'clear'}" data-jump="${id}"><span class="n">${n}</span><span><b>${label}</b><small>${count ? `${count} ${unit}` : 'nothing waiting'}</small></span></button>`).join('<span class="tp-arrow" aria-hidden="true">→</span>')}</div>
-    <p class="hint tp-why">Every job gets a test patch before it is scheduled. Pick the colours, order 1 gallon of each, book the visit, then tick Client confirmed once they approve: that unlocks the project paint order.</p>`;
+    <div class="tp-flow">${steps.map(([id,n,label,count,unit])=>`<button class="tp-step ${count?'':'clear'}" data-jump="${id}"><span class="n">${n}</span><span><b>${label}</b><small>${count ? `${count} ${unit}` : 'nothing waiting'}</small></span></button>`).join('<span class="tp-arrow" aria-hidden="true">→</span>')}</div>`;
 
   let sec2 = `<section class="tp-sec" id="tpBuy"><div class="tp-sec-h"><h3><span class="n">2</span> Order test patch paint</h3><span class="muted">${buy.length ? `${buy.length} line${buy.length>1?'s':''} · ${fmtH(gal)} gal, soonest patch first` : ''}</span><span class="spacer"></span>
       ${buy.length?`<button class="btn" id="tpCopy">Copy list for the store</button>${w?`<button class="btn primary" id="tpAll">Mark all ${buy.length} ordered</button>`:''}`:''}</div>
@@ -1750,7 +1673,7 @@ function renderTP(){
 
   $('#main').innerHTML = html;
   const m = $('#main');
-  m.querySelectorAll('[data-shopmode]').forEach(b=>b.onclick=()=>{ ui.shop=b.dataset.shopmode; shopSel.clear(); renderShop(); });
+  wireShopModes();
   m.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{ const t=$('#'+b.dataset.jump); if(t){ const d=t.querySelector('details'); t.scrollIntoView({block:'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); } });
   m.querySelectorAll('[data-openjob]').forEach(a=>a.onclick=e=>{ e.preventDefault(); openJob(+a.dataset.openjob); });
   m.querySelectorAll('[data-tpord]').forEach(b=>b.onclick=()=>{ const p=S.paintOrders.find(x=>x.id===+b.dataset.tpord); if(p) markTpOrdered([p]); });
@@ -1779,8 +1702,13 @@ function renderTP(){
   });
 }
 
+function shopModes(){
+  return `<div class="seg2">${[['tp','Test patches'],['project','Project paint'],['all','All paint lines']].map(([k,l])=>`<button data-shopmode="${k}" class="${ui.shop===k?'on':''}">${l}</button>`).join('')}</div>`;
+}
+function wireShopModes(){ $('#main').querySelectorAll('[data-shopmode]').forEach(b=>b.onclick=()=>{ ui.shop=b.dataset.shopmode; shopSel.clear(); renderShop(); }); }
 function renderShop(){
   if(ui.shop==='tp') return renderTP();
+  if(ui.shop==='all') return renderPaint();
   const lines = shopLines();
   for(const id of [...shopSel]) if(!lines.some(l=>l.p.id===id)) shopSel.delete(id);
   const gal = lines.reduce((s,l)=>s+num(l.qty),0);
@@ -1795,39 +1723,22 @@ function renderShop(){
       <td class="muted">${esc(l.p.details)}</td></tr>`;
   const head = `<tr>${w?'<th></th>':''}<th>Job</th><th>Product</th><th>Finish</th><th>Colour</th><th class="num">Qty</th><th>Details</th></tr>`;
   const done = orderedLog();
-  const cards = ui.shop==='tp' ? tpCards() : [];
   $('#main').innerHTML = `<div class="shop-head">
-      <div class="seg2"><button data-shopmode="tp" class="${ui.shop==='tp'?'on':''}">Test patches</button><button data-shopmode="project" class="${ui.shop==='project'?'on':''}">Project paint</button></div>
-      <span class="muted">${ui.shop==='tp' ? `${cards.filter(c=>c.t&&!c.done).length} appointment${cards.filter(c=>c.t&&!c.done).length===1?'':'s'} · ${cards.filter(c=>!c.t).length} not booked · ` : ''}${lines.length} paint line${lines.length===1?'':'s'} · ${fmtH(gal)} gal to buy · ${ui.season}</span>
+      ${shopModes()}
+      <span class="muted">${lines.length} paint line${lines.length===1?'':'s'} · ${fmtH(gal)} gal to buy · ${ui.season}</span>
       <span class="spacer"></span>
       ${w?`<button class="btn" id="shopAll">${shopSel.size===lines.length&&lines.length?'Clear selection':'Select all'}</button><button class="btn primary" id="shopMark" ${shopSel.size?'':'disabled'}>Mark ${shopSel.size||''} ordered</button>`:''}
       <button class="btn" id="shopCopy">Copy list for the store</button>
       <button class="btn" id="shopCsv">Download CSV</button>
     </div>
-    <p class="hint">${ui.shop==='tp' ? 'Each test patch appointment, soonest first, with the paint it needs. Tick paint lines and Mark ordered, or copy everything still to buy for the store. When the client confirms the colour, tick Client confirmed: the job moves on and its project paint shows under Project paint.' : 'Project paint still to order. Quantities are the project figure on the paint line, or the suggestion (30% of SIMON gallons less the test patch gallon) where none is entered. Order once the client confirms the colour, and have it on site before the crew starts.'}</p>
-    ${ui.shop==='tp' ? tpCardsHTML(cards, lines) : groups.length ? groups.map(g=>`<h3 class="shop-date">${esc(g.text)} <span>${g.items.length} line${g.items.length>1?'s':''} · ${fmtH(g.items.reduce((s,l)=>s+num(l.qty),0))} gal</span></h3>
+    <p class="hint">${'Project paint still to order. Quantities are the project figure on the paint line, or the suggestion (30% of SIMON gallons less the test patch gallon) where none is entered. Order once the client confirms the colour, and have it on site before the crew starts.'}</p>
+    ${groups.length ? groups.map(g=>`<h3 class="shop-date">${esc(g.text)} <span>${g.items.length} line${g.items.length>1?'s':''} · ${fmtH(g.items.reduce((s,l)=>s+num(l.qty),0))} gal</span></h3>
       <div class="tablewrap"><table><thead>${head}</thead><tbody>${g.items.map(row).join('')}</tbody></table></div>`).join('') : '<div class="empty">Nothing left to buy here.</div>'}
-    ${done.length && ui.shop==='project'?`<details class="fold" style="margin-top:18px"><summary><h3 class="todo-sec" style="display:inline-flex">Already ordered <span>${done.length} line${done.length>1?'s':''}</span></h3></summary>
+    ${done.length?`<details class="fold" style="margin-top:18px"><summary><h3 class="todo-sec" style="display:inline-flex">Already ordered <span>${done.length} line${done.length>1?'s':''}</span></h3></summary>
       <div class="tablewrap"><table><thead><tr><th>Job</th><th>Product</th><th>Colour</th><th class="num">Qty</th>${ui.shop==='tp'?'<th>Ordered</th>':''}</tr></thead><tbody>
       ${done.map(p=>`<tr data-job="${p.jobId}" class="click"><td>${esc(p.client||jobName(p.jobId))}</td><td>${esc(p.product)} ${esc(p.gloss)}</td><td>${esc(p.colorName)} <span class="muted">${esc(p.colorNum)}</span></td><td class="num">${esc(ui.shop==='tp'?p.tpGal:p.projectGal)}</td>${ui.shop==='tp'?`<td>${esc(p.tpOrderDate||'')}</td>`:''}</tr>`).join('')}
       </tbody></table></div></details>`:''}`;
-  $('#main').querySelectorAll('[data-shopmode]').forEach(b=>b.onclick=()=>{ ui.shop=b.dataset.shopmode; shopSel.clear(); renderShop(); });
-  $('#main').querySelectorAll('[data-tpdone],[data-tpconf]').forEach(cb=>{
-    cb.disabled = !writeOK();
-    cb.onclick = e=>e.stopPropagation();
-    cb.onchange = ()=>{
-      const t = S.testPatches.find(x=>x.id===+(cb.dataset.tpdone||cb.dataset.tpconf)); if(!t) return;
-      const j = S.jobs.find(x=>x.id===t.jobId);
-      const lower = st => TP.indexOf(j?.tpStatus) < TP.indexOf(st);
-      if(cb.dataset.tpdone){
-        if(cb.checked) applyChanges([['testPatches',t,{done:true}]].concat(j && lower('3. TP Completed')?[['jobs',j,{tpStatus:'3. TP Completed'}]]:[]),'Test patch marked done.');
-        else applyChanges([['testPatches',t,{done:false}]],'Test patch marked not done.');
-      } else {
-        if(cb.checked) applyChanges([['testPatches',t,{clientConfirmed:true, done:true, contactStatus:'4. TP Approved'}]].concat(j?[['jobs',j,{tpStatus:'4. TP Approved'}]]:[]),'Colour confirmed. Its project paint now shows under Project paint.');
-        else applyChanges([['testPatches',t,{clientConfirmed:false}]],'Client confirmation removed.');
-      }
-    };
-  });
+  wireShopModes();
   $('#main').querySelectorAll('[data-book]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); openJob(+b.dataset.book); $('#addTp')?.click(); });
   $('#main').querySelectorAll('[data-shop]').forEach(cb=>{ cb.onclick=e=>e.stopPropagation(); cb.onchange=()=>{ const id=+cb.dataset.shop; cb.checked?shopSel.add(id):shopSel.delete(id); renderShop(); }; });
   if($('#shopAll')) $('#shopAll').onclick=()=>{ if(shopSel.size===lines.length) shopSel.clear(); else lines.forEach(l=>shopSel.add(l.p.id)); renderShop(); };
@@ -1997,7 +1908,7 @@ $('#menu').addEventListener('click',e=>{
 function renderMain(){
   if(dbState==='loading' && !S.jobs.length){ $('#main').innerHTML='<div class="empty">Loading the board…</div>'; return; }
   if(dbState!=='loading' && !S.jobs.length && ['todo','board','table'].includes(ui.view)){ $('#main').innerHTML = writeOK() ? '<div class="empty">No jobs yet. Use + Job to add one, or Data, then Import a backup.</div>' : '<div class="empty">This board is only open to its owner and Production Manager. Ask the owner for Editor access.</div>'; return; }
-  ({todo:renderTodo, shop:renderShop, board:renderBoard, table:renderTable, paint:renderPaint, tp:renderShop, pct:renderPct})[ui.view]();
+  ({todo:renderTodo, shop:renderShop, board:renderBoard, table:renderTable, paint:()=>{ ui.view='shop'; ui.shop='all'; renderAll(); }, tp:renderShop, pct:renderPct})[ui.view]();
 }
 function renderAll(){ renderHeader(); $('#filters').innerHTML=''; renderFilters(); renderMain(); }
 
