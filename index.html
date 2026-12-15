@@ -1454,13 +1454,32 @@ function chipPick(field, opts, cur, color){
   return `<div class="chippick" data-chip="${field}" role="group">${list.map(o=>{ const c = color && color(o); return `<button type="button" class="${o===cur?'on':''}" data-cv="${esc(o)}" ${writeOK()?'':'disabled'} aria-pressed="${o===cur}" ${c?`style="--c:${c}"`:''}>${esc(noNum(o))}</button>`; }).join('')}</div>`;
 }
 function flagBox(j){ return ([k,l])=>`<label class="chk"><input type="checkbox" data-f="${k}" ${j[k]?'checked':''}> ${l}</label>` }
-const SHEENS = ['Flat','Matte','Eggshell','Pearl','Satin','Semi-gloss','Gloss','Solid stain','Semi-transparent stain'];
+const SHEENS = ['Flat','Matte','Eggshell','Pearl','Satin','Semi-Gloss','Gloss','Solid Stain','Semi-Transparent Stain'];
 const AREAS = ['Walls','Ceilings','Trim','Doors','Door frames','Baseboards','Siding','Soffit & fascia','Eaves','Deck','Fence','Railings','Garage'];
-const PRODUCTS = ['Guardian','Covercoat','Multi','Multimaster','Shark','SharkSkin','Super II Acrylic','Ecologic','WeatherOne','Premium Classic'];
+const PRODUCTS = ['Guardian','Covercoat','Multi-Master','SharkSkin','SharkSkin Solid','SharkSkin Semi-Transparent','SharkSkin Semi-Transparent Oil','Super II Acrylic','Ecologic','WeatherOne','Premium Classic'];
+// Suggestions use one proper name per product or sheen: "multi" and "multimaster" are both Multi-Master, "egg" is Eggshell.
+function properProduct(v){
+  const t = String(v||'').split('•')[0].toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+  if(!t) return '';
+  if(/^shark/.test(t)) return /solid/.test(t) ? 'SharkSkin Solid' : /semi/.test(t) ? (/oil/.test(t) ? 'SharkSkin Semi-Transparent Oil' : 'SharkSkin Semi-Transparent') : 'SharkSkin';
+  const map = [[/^multi/, 'Multi-Master'], [/^guardian/, 'Guardian'], [/^cover ?coat/, 'Covercoat'], [/^super ?(ii|2)/, 'Super II Acrylic'], [/^eco/, 'Ecologic'], [/^weather/, 'WeatherOne'], [/^premium classic/, 'Premium Classic']];
+  for(const [re, name] of map) if(re.test(t)) return name;
+  return t.replace(/\b\w/g, c=>c.toUpperCase());
+}
+function properSheen(v){
+  const t = String(v||'').toLowerCase().replace(/[^a-z ]+/g,' ').replace(/\s+/g,' ').trim();
+  if(!t) return '';
+  if(/^egg/.test(t)) return 'Eggshell';
+  if(/^semi ?trans/.test(t)) return 'Semi-Transparent Stain';
+  if(/^semi/.test(t)) return 'Semi-Gloss';
+  if(/^solid/.test(t)) return 'Solid Stain';
+  const hit = SHEENS.find(x=>x.toLowerCase()===t); if(hit) return hit;
+  return t.replace(/\b\w/g, c=>c.toUpperCase());
+}
 function uniqCI(list){ const seen=new Set(), out=[]; for(const v of list){ const t=String(v||'').trim(); if(!t || t.length>40 || /[•]/.test(t)) continue; const k=t.toLowerCase(); if(!seen.has(k)){ seen.add(k); out.push(t); } } return out; }
 function newPaintFormHTML(j){
-  const products = uniqCI([...PRODUCTS, ...S.paintOrders.map(p=>p.product)]);
-  const sheens = uniqCI([...SHEENS, ...S.paintOrders.map(p=>p.gloss)]);
+  const products = uniqCI([...PRODUCTS, ...S.paintOrders.map(p=>properProduct(p.product))]);
+  const sheens = uniqCI([...SHEENS, ...S.paintOrders.map(p=>properSheen(p.gloss))]);
   return `<form class="sub newpo" id="poNew" hidden>
     <b>New paint selection</b>
     <div class="grid" style="margin-top:6px">
@@ -1496,8 +1515,8 @@ function poForm(p){
         ${p.orderedForProject ? '<span class="chip ok">Project ordered</span>' : (w&&picked?`<button class="btn sm" data-qproj="${p.id}">Project ordered</button>`:'<span class="chip">Project not ordered</span>')}
       </div></div>
     <details class="pl-edit" ${blank||!picked?'open':''}><summary>Edit line</summary><div class="grid">
-      <label class="field"><span>Product</span><input type="text" data-p="product" value="${esc(p.product)}"></label>
-      <label class="field"><span>Finish (sheen)</span><input type="text" data-p="gloss" value="${esc(p.gloss)}"></label>
+      <label class="field"><span>Product</span><input type="text" data-p="product" list="dlProducts" value="${esc(p.product)}"></label>
+      <label class="field"><span>Finish (sheen)</span><input type="text" data-p="gloss" list="dlSheens" value="${esc(p.gloss)}"></label>
       <label class="field"><span>Colour name</span><input type="text" data-p="colorName" value="${esc(p.colorName)}"></label>
       <label class="field"><span>Colour #</span><input type="text" data-p="colorNum" value="${esc(p.colorNum)}"></label>
       <label class="field full"><span>Details (area, surface)</span><input type="text" data-p="details" value="${esc(p.details)}"></label>
