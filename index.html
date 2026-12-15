@@ -599,7 +599,7 @@ onAuthStateChanged(auth, u => { if (started && !u) return location.reload(); gat
 <script>
 const KEY = 'swp-production-planner-v1';
 const STAGES = ['1. New','2. Choosing Colors','3. Test Patch','4. Pressure Wash','5. Ready','6. Payroll','7. Completed','8. Closed'];
-const TIMELINES = ['0. ASAP','1. May Start','1. Sooner The Better','2. May End','3. Jun Start','4. Jun End','5. July Start','6. July End','7. Aug Start','8. Aug End','9. Anytime'];
+const TIMELINES = ['0. ASAP','1. Sooner The Better','1. May Start','2. May End','3. Jun Start','4. Jun End','5. July Start','6. July End','7. Aug Start','8. Aug End','9. Anytime'];
 const TL_COLOR = {'0. ASAP':'#c0392b','1. May Start':'#2e7d32','1. Sooner The Better':'#d35400','2. May End':'#558b2f','3. Jun Start':'#00838f','4. Jun End':'#1565c0','5. July Start':'#5e35b1','6. July End':'#8e24aa','7. Aug Start':'#ad1457','8. Aug End':'#6d4c41','9. Anytime':'#607d8b'};
 const CATEGORIES = ['Flexible Range','Monday Start','Rain Day List','Locked Dates'];
 const CAT_HINT = {
@@ -1219,7 +1219,7 @@ function renderTable(){
     ['clientName','Client'],['status','Stage'],['timeline','Timeline'],['category','Category'],['hrs','Hrs',1],['retailRate','$/h',1],
     ['jobType','Type'],['pwStatus','PW'],['pwHrs','PW hrs',1],['tpStatus','Test patch'],['checks','Checks',1],['startNote','Tentative start'],['confirmedDates','Date notes']];
   const k = ui.sort.key, d = ui.sort.dir;
-  const val = (j,key)=> key==='startNote'? (startTime(j) ?? (j.startNote? 8e15 : 9e15)) : key==='checks'?checkedCount(j): key==='hrs'||key==='pwHrs'||key==='retailRate'? num(j[key]) : key==='status'? stageIndex(j.status) : String(j[key]??'').toLowerCase();
+  const val = (j,key)=> key==='startNote'? (startTime(j) ?? (j.startNote? 8e15 : 9e15)) : key==='checks'?checkedCount(j): key==='hrs'||key==='pwHrs'||key==='retailRate'? num(j[key]) : key==='status'? stageIndex(j.status) : key==='timeline'? (TIMELINES.indexOf(j.timeline)+1 || 99) : String(j[key]??'').toLowerCase();
   const jobs = filteredJobs(ui.season).sort((a,b)=>{const A=val(a,k),B=val(b,k); return (A>B?1:A<B?-1:0)*d});
   const total = jobs.reduce((s,j)=>s+num(j.hrs),0);
   $('#main').innerHTML = `<div class="tablewrap"><table class="jobtable"><thead><tr>${cols.map(([key,l,n])=>`<th class="${n?'num':''}" data-sort="${key}">${l}${k===key?(d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>
