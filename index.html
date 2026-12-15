@@ -193,6 +193,7 @@ td.nw{white-space:nowrap}
 .visit>summary::after{content:'▾';margin-left:auto;color:var(--muted)}
 .visit:not([open])>summary::after{content:'▸'}
 .v-sec{margin:4px 0 12px;display:block}
+.v-notes textarea{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit;resize:vertical}
 .v-sec h5{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .v-sec h5 .muted{text-transform:none;letter-spacing:0;font-weight:500}
 .v-sec .chk{display:flex;margin:4px 0}
@@ -666,7 +667,7 @@ const LABELS = {retailRate:'Retail rate ($/h)', rateNote:'Rate based on', client
   confirmedDates:'Date notes', startNote:'Tentative start', colorPicked:'Colour picked', specialConditions:'Special conditions', pwStatus:'Pressure washing', pwHrs:'PW hours', tpStatus:'Test patch',
   product:'Product', gloss:'Finish', colorName:'Colour', colorNum:'Colour #', details:'Details', simonGal:'SIMON gal', tpGal:'TP gal', projectGal:'Project gal',
   orderedForTp:'Ordered for TP', orderedForProject:'Ordered for project', tpOrderDate:'TP order date', address:'Address', dateTime:'Date / time', numTests:'Tests',
-  feedback:'Client said', paintIds:'Patch paint', paintOther:'Other patch paint', paintOtherOn:'Other patch paint', picks:"Client's pick", visit:'Visit checklist', photos:'Photos', areas:'Areas', whereText:'Where', paintType:'Paint', withPw:'With PW', notes:'Notes', done:'Done', clientConfirmed:'Client approved', contactStatus:'Status',
+  feedback:'Test patch notes', paintIds:'Patch paint', paintOther:'Other patch paint', paintOtherOn:'Other patch paint', picks:"Client's pick", visit:'Visit checklist', photos:'Photos', areas:'Areas', whereText:'Where', paintType:'Paint', withPw:'With PW', notes:'Notes', done:'Done', clientConfirmed:'Client approved', contactStatus:'Status',
   flag:'Underquoted', amount:'Variance $', note:'Variance note', phone:'Phone', email:'Email'};
 function fmtVal(v){ if(v===true) return 'on'; if(v===false) return 'off'; if(v==null||v==='') return '(blank)'; const t=String(v); return t.length>80? t.slice(0,80)+'…' : t; }
 function logChange(kind, item, before, after){
@@ -1569,14 +1570,11 @@ function poForm(p){
 // ---------- doing the test patch: checklist, colours, client's pick, feedback, photos ----------
 function visitHTML(t){
   const j = S.jobs.find(x=>x.id===t.jobId), w = writeOK();
-  const chosen = (t.paintIds||[]).length ? S.paintOrders.filter(p=>t.paintIds.includes(p.id)) : null; // the paint picked for this appointment, else the job's test patch paint
-  const lines = chosen || S.paintOrders.filter(p=>p.jobId===t.jobId && (num(p.tpGal)>0 || p.orderedForTp));
-  const picks = t.picks || [], v = t.visit || {}, photos = t.photos || [];
+  const photos = t.photos || [];
   const state = t.clientConfirmed ? 'approved' : t.done ? 'done' : 'todo';
   return `<details class="visit" ${state==='approved'?'':'open'}><summary><b>Doing the test patch</b><span class="chip ${state==='approved'?'ok':state==='done'?'info':'warn'}">${state==='approved'?'Client approved':state==='done'?'Done, waiting on the client':'Not done yet'}</span></summary>
-    <div class="v-sec"><h5><i class="v-n ${picks.length?'ok':''}">${picks.length?'✓':'1'}</i> Client's colour <span class="muted">tap the one they pick</span></h5>
-      ${lines.length ? lines.map(p=>`<button type="button" class="v-col ${picks.includes(p.id)?'on':''}" data-vpick="${p.id}" ${w?'':'disabled'}><span>${esc(paintName(p))}</span><b>${esc(colourName(p)||'colour not picked')}</b>${p.details?`<small>${esc(String(p.details).slice(0,60))}</small>`:''}<i>${picks.includes(p.id)?'✓ Client\'s pick':'Pick'}</i></button>`).join('') : '<div class="hint">No test patch paint listed for this job. Add paint selections above.</div>'}
-    </div>
+    <label class="v-sec v-notes"><h5><i class="v-n ${String(t.feedback||'').trim()?'ok':''}">${String(t.feedback||'').trim()?'✓':'1'}</i> Notes <span class="muted">if the client doesn't like it, what needs to be done</span></h5>
+      <textarea data-t="feedback" rows="3" ${w?'':'disabled'} placeholder="e.g. Too dark on the siding. Try one shade lighter, re-patch next week.">${esc(t.feedback||'')}</textarea></label>
     <div class="v-sec"><h5><i class="v-n ${photos.length?'ok':''}">${photos.length?'✓':'2'}</i> Photo of the test patch</h5>
       <div class="v-photos" data-vphotos>${photos.map(ph=>`<div class="v-ph" data-ph="${esc(ph.id)}"><img alt="Test patch photo" data-phimg="${esc(ph.id)}"><span>${esc(new Date(ph.at).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</span>${w?`<button type="button" class="v-del" data-phdel="${esc(ph.id)}" aria-label="Delete photo">×</button>`:''}</div>`).join('')}
         ${w?`<label class="v-add"><input type="file" accept="image/*" multiple data-phadd hidden><span>＋</span>Add photo</label>`:''}</div>
@@ -1623,12 +1621,6 @@ function showPhoto(src){
 function wireVisit(box, t, j){
   box.querySelectorAll('[data-phimg]').forEach(img=>loadPhoto(img.dataset.phimg).then(src=>{ if(src){ img.src = src; img.onclick = ()=>showPhoto(src); } else img.closest('.v-ph').classList.add('missing'); }));
   if(!writeOK()) return;
-  box.querySelectorAll('[data-vpick]').forEach(b=>b.onclick=()=>{
-    const id = +b.dataset.vpick, picks = new Set(t.picks||[]);
-    picks.has(id) ? picks.delete(id) : picks.add(id);
-    t.picks = [...picks]; put('testPatches', t);
-    b.classList.toggle('on', picks.has(id)); b.querySelector('i').textContent = picks.has(id) ? "✓ Client's pick" : 'Pick';
-  });
   const add = box.querySelector('[data-phadd]');
   if(add) add.onchange = async ()=>{
     const files = [...add.files]; add.value = '';
