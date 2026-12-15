@@ -71,6 +71,15 @@ main{padding:0 16px 40px}
 .prog i{display:block;height:100%;background:var(--ok)}
 .card.done .body{padding:5px 10px}
 .card.done .name{font-weight:600;color:var(--muted)}
+.card.closed{background:#3a4147;color:#e4e6e8;box-shadow:none}
+.card.closed:hover{border-color:#5b646c}
+.card.closed .banner{filter:grayscale(.7) brightness(.75)}
+.card.closed .name,.card.closed.done .name{color:#f1f2f3}
+.card.closed .meta,.card.closed .hrs{color:#aab2b9}
+.card.closed .chip{background:#4b535a;color:#d3d7db}
+.card.closed .next{color:#9fc3e0}
+.card.closed .gate{color:#e0b46a}
+.card.closed .prog{background:#4b535a}
 .gate{margin-top:6px;font-size:11px;color:var(--warn);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* Tables */
 .tablewrap{overflow-x:auto;background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow)}
@@ -934,7 +943,8 @@ function renderFilters(){
 // ---------- board ----------
 function cardHTML(j){
   const color = TL_COLOR[j.timeline] || '#90a4ae';
-  if(allChecked(j)) return `<div class="card done" draggable="${writeOK()}" data-job="${j.id}">
+  const closed = stageIndex(j.status)===7 ? ' closed' : '';
+  if(allChecked(j)) return `<div class="card done${closed}" draggable="${writeOK()}" data-job="${j.id}">
       <div class="banner" style="background:${color}"><span>${esc(short(j.timeline)||'No timeline')}</span><span>✓ all done</span></div>
       <div class="body"><div class="name"><span>${esc(j.clientName)}</span><span class="hrs">${fmtH(num(j.hrs))} h</span></div></div></div>`;
   const chips = [];
@@ -949,7 +959,7 @@ function cardHTML(j){
   if(!/^[1-8]\. (New|Choosing Colors|Test Patch|Pressure Wash|Ready|Payroll|Completed|Closed)$/.test(j.status||'')) chips.push(`<span class="chip bad" title="Status in the data is not a known stage">Status: ${esc(j.status)}</span>`);
   const issues = stageIndex(j.status)===4 ? readyIssues(j) : [];
   const pct = Math.round(checkedCount(j)/FLAGS.length*100);
-  return `<div class="card" draggable="${writeOK()}" data-job="${j.id}">
+  return `<div class="card${closed}" draggable="${writeOK()}" data-job="${j.id}">
     <div class="banner" style="background:${color}"><span>${esc(short(j.timeline)||'No timeline')}</span><span></span></div>
     <div class="body">
       <div class="name"><span>${esc(j.clientName)}</span><span class="hrs">${fmtH(num(j.hrs))} h</span></div>
