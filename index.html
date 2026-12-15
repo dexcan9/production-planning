@@ -515,8 +515,8 @@ const FLAGS = [
   ['flagProjectPaintOrdered','Project paint ordered'],
   ['flagFinalPayment','Final payment collected'],
   ['flagPayrollHours','Payroll hours entered'],
-  ['flagProductionPlanner','On production planner'],
   ['inSchedule','On SIMON schedule'],
+  ['flagSimonJobsite','SIMON jobsite made'],
 ];
 
 // ---------- state ----------
@@ -782,6 +782,7 @@ function jobSteps(j){
     if(j.pwStatus==='1. PW Required') add(0,'At Ready, but pressure washing is not scheduled',`Book ${j.pwHrs||'the quoted'} PW hours 5 to 10 days before painting, Monday to Friday.`,{label:'Mark PW scheduled',...setJ({pwStatus:'2. PW Scheduled'},'Pressure washing marked scheduled.'), info:{kind:'pw'}});
     if(!j.flagProjectPaintOrdered) add(0,'At Ready, but project paint is not ordered','Paint must be ordered and on site before the crew starts.',{label:'Mark paint ordered',run:()=>orderProject(j), target:'#dPaint', info:{kind:'project'}});
   }
+  if(!j.flagSimonJobsite) add(2,'Make the SIMON jobsite','',{label:'Mark made',...setJ({flagSimonJobsite:true},'SIMON jobsite marked made.')});
   // colours not picked: one step per paint line, naming it
   if(si<6){
     const cols = unpicked(j);
@@ -816,7 +817,6 @@ function jobSteps(j){
     // prep checklist
     if(si>=2 && !j.flagHazardAnalysis) add(2,'Do the hazard analysis',(j.specialConditions||'').match(/ladder|roof|anchor|hard/i)?'Special conditions: '+j.specialConditions.slice(0,90):'',{label:'Mark done',...setJ({flagHazardAnalysis:true},'Hazard analysis marked done.')});
     if(si>=2 && ext && !j.flagNextDoorFlyers) add(2,'Make the 30 next-door flyers','',{label:'Mark made',...setJ({flagNextDoorFlyers:true},'Flyers marked made.')});
-    if(!j.flagProductionPlanner) add(2,'Put it on the production planner','',{label:'Mark done',...setJ({flagProductionPlanner:true},'Marked on the production planner.')});
     if(si>=3 && !j.inSchedule) add(2,'Place it on the SIMON schedule','Schedule by payroll period, in hours per day.',{label:'Mark scheduled',...setJ({inSchedule:true},'Marked on the SIMON schedule.')});
     // move the card along when its stage is finished
     if(si<4){
@@ -2009,7 +2009,7 @@ $('#whoBtn').onclick = teamPanel;
 $('#addJob').onclick = ()=>{
   const id = nextId(S.jobs);
   const j = {id, season:ui.season, clientName:'', simonRef:'', status:'1. New', timeline:'', category:'Flexible Range', confirmedDates:'', hrs:0, jobType:'', specialConditions:'', pwStatus:'', pwHrs:'', tpStatus:'1. TP Required',
-    flagHazardAnalysis:false, flagNextDoorFlyers:false, flagTpPaintOrdered:false, flagProjectPaintOrdered:false, flagFinalPayment:false, flagPayrollHours:false, flagProductionPlanner:false, inSchedule:false,
+    flagHazardAnalysis:false, flagNextDoorFlyers:false, flagTpPaintOrdered:false, flagProjectPaintOrdered:false, flagFinalPayment:false, flagPayrollHours:false, inSchedule:false, flagSimonJobsite:false,
     sortOrder:-1, quotingVarianceFlag:false, quotingVarianceAmount:null, quotingVarianceNote:''};
   if(!writeOK()) return toast('Jobs can only be added by people who can edit this board.');
   j.sortOrder = Math.min(0, ...S.jobs.filter(x=>x.season===ui.season).map(x=>x.sortOrder??0)) - 1;
