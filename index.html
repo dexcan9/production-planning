@@ -1001,7 +1001,7 @@ function renderFilters(){
   $('#filters').innerHTML = `
     <input type="search" id="fq" placeholder="Search client, notes…" value="${esc(ui.q)}">
     <select id="fcat"><option value="">All categories</option>${CATEGORIES.map(c=>`<option ${ui.cat===c?'selected':''}>${c}</option>`).join('')}<option ${ui.cat==='(blank)'?'selected':''}>(blank)</option></select>
-    <select id="ftl"><option value="">All timelines</option>${TIMELINES.map(c=>`<option ${ui.tl===c?'selected':''}>${c}</option>`).join('')}</select>
+    <select id="ftl"><option value="">All timelines</option>${TIMELINES.map(c=>`<option value="${esc(c)}" ${ui.tl===c?'selected':''}>${esc(noNum(c))}</option>`).join('')}</select>
     <select id="ftype"><option value="">All job types</option>${TYPES.map(c=>`<option ${ui.type===c?'selected':''}>${c}</option>`).join('')}</select>
     <label class="chk"><input type="checkbox" id="fdone" ${ui.hideDone?'checked':''}> Hide Completed / Closed</label>`;
   $('#fq').oninput = e=>{ui.q=e.target.value; renderMain()};
@@ -1027,7 +1027,7 @@ function cardHTML(j){
   if(j.flagProjectPaintOrdered) chips.push(`<span class="chip ok">Paint ordered</span>`);
   if(j.inSchedule) chips.push(`<span class="chip ok">In SIMON</span>`);
   if(j.quotingVarianceFlag) chips.push(`<span class="chip bad">Variance ${j.quotingVarianceAmount!=null?money(num(j.quotingVarianceAmount)):''}</span>`);
-  if(!/^[1-8]\. (New|Choosing Colors|Test Patch|Pressure Wash|Ready|Payroll|Completed|Closed)$/.test(j.status||'')) chips.push(`<span class="chip bad" title="Status in the data is not a known stage">Status: ${esc(j.status)}</span>`);
+  if(!/^[1-8]\. (New|Choosing Colors|Test Patch|Pressure Wash|Ready|Payroll|Completed|Closed)$/.test(j.status||'')) chips.push(`<span class="chip bad" title="Status in the data is not a known stage">Status: ${esc(noNum(j.status))}</span>`);
   const issues = stageIndex(j.status)===4 ? readyIssues(j) : [];
   const pct = Math.round(checkedCount(j)/FLAGS.length*100);
   return `<div class="card${closed}" draggable="${writeOK()}" data-job="${j.id}">
@@ -1138,7 +1138,7 @@ function renderTP(){
   <div class="tablewrap"><table><thead><tr><th>Client</th><th>Address</th><th>When</th><th class="num">Tests</th><th>Areas</th><th>Where</th><th>Paint</th><th>With PW</th><th>Status</th><th>Done</th><th>Client confirmed</th><th>Notes</th></tr></thead><tbody>
   ${rows.map(t=>`<tr class="click" data-job="${t.jobId||''}">
     <td><b>${esc(t.clientName)}</b></td><td>${esc(t.address)}</td><td>${esc(t.dateTime)}</td><td class="num">${esc(t.numTests)}</td><td>${esc(t.areas)}</td><td>${esc(t.whereText)}</td><td class="muted">${esc(t.paintType)}</td>
-    <td>${t.withPw?'Yes':''}</td><td>${esc(t.contactStatus)}</td>
+    <td>${t.withPw?'Yes':''}</td><td>${esc(noNum(t.contactStatus))}</td>
     <td><input type="checkbox" data-tflag="done" data-id="${t.id}" ${t.done?'checked':''}></td>
     <td><input type="checkbox" data-tflag="clientConfirmed" data-id="${t.id}" ${t.clientConfirmed?'checked':''}></td>
     <td class="muted">${esc(t.notes)}</td></tr>`).join('') || `<tr><td colspan="12" class="empty">No test patches for ${ui.season}. Add them from a job.</td></tr>`}
@@ -1182,9 +1182,11 @@ function renderPct(){
 }
 
 // ---------- drawer (job editor) ----------
+// Labels like "5. Ready" came from the old spreadsheet: keep them as saved values, show them without the number.
+function noNum(v){ return String(v??'').replace(/^\d+\.\s+(?=\D)/,''); }
 function sel(name, opts, cur, blank=true){
   const list = [...opts]; if(cur && !list.includes(cur)) list.push(cur);
-  return `<select data-f="${name}">${blank?`<option value="" ${!cur?'selected':''}>—</option>`:''}${list.map(o=>`<option ${o===cur?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+  return `<select data-f="${name}">${blank?`<option value="" ${!cur?'selected':''}>—</option>`:''}${list.map(o=>`<option value="${esc(o)}" ${o===cur?'selected':''}>${esc(noNum(o))}</option>`).join('')}</select>`;
 }
 function openJob(id){
   const j = S.jobs.find(x=>x.id===id); if(!j) return;
@@ -1471,7 +1473,7 @@ async function renderHistory(jobId){
     for(const c of (e.changes||[])){
       const line = document.createElement('div'); line.style.margin='0';
       const o = Array.isArray(c) ? (c.length===1 ? {op:c[0]} : {f:c[0], b:c[1], a:c[2]}) : (c||{}); // older entries were lists
-      line.textContent = o.op ? (o.op==='created'?'Added':'Removed') : `${o.f}: ${o.b} → ${o.a}`;
+      line.textContent = o.op ? (o.op==='created'?'Added':'Removed') : `${o.f}: ${noNum(o.b)} → ${noNum(o.a)}`;
       row.appendChild(line);
     }
     box.appendChild(row);
