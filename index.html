@@ -339,6 +339,8 @@ td.soon,.tp-appt.soon .tp-date{color:var(--bad);font-weight:700}
 .hl{outline:3px solid #f2a516;outline-offset:3px;border-radius:8px;animation:hlp 1.2s ease-in-out 2}
 @keyframes hlp{50%{outline-color:#ffd47a}}
 @media (prefers-reduced-motion: reduce){.hl{animation:none}}
+.tab .n,.mnav .n{width:24px;box-sizing:border-box;text-align:center}
+.n.zero{visibility:hidden} /* keeps the tabs in the same place when there is nothing to fix */
 .tab .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px;line-height:18px}
 .pct{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
 .box{background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px}
@@ -1114,7 +1116,7 @@ function renderHeader(){
   $('#seasonTabs').innerHTML = seasons().map(s=>`<button class="tab ${s===ui.season?'on':''}" data-season="${s}">${s}</button>`).join('')
     + (w?`<button class="tab" data-newseason title="Add a season">+</button>`:'');
   const fixNow = S.jobs.filter(j=>j.season===ui.season && jobSteps(j).some(x=>x.pri===0)).length;
-  const views = [['todo','To do'+(fixNow?`<span class="n">${fixNow}</span>`:'')],['jobs','Jobs'],['shop','Paint & test patches']].concat((me.isOwner||me.canEdit)?[['pct','Percentages']]:[]);
+  const views = [['todo','To do'+`<span class="n${fixNow?'':' zero'}">${fixNow||0}</span>`],['jobs','Jobs'],['shop','Paint & test patches']].concat((me.isOwner||me.canEdit)?[['pct','Percentages']]:[]);
   const onTab = k => k===ui.view || (k==='jobs' && ['board','table'].includes(ui.view));
   $('#viewTabs').innerHTML = views.map(([k,l])=>`<button class="tab ${onTab(k)?'on':''}" data-view="${k}">${l}</button>`).join(''); // labels are fixed text
   $('#mnav').innerHTML = views.map(([k,l])=>`<button class="${onTab(k)?'on':''}" data-view="${k}">${l.replace('Paint & test patches','Paint')}</button>`).join('');
