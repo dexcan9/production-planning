@@ -40,6 +40,8 @@ h1 small{display:block;font-size:11px;color:var(--muted);font-weight:500}
 .gres .gm{font-size:12px;color:var(--muted);margin-top:1px}
 .gres .gm mark{background:#fff3b0;color:inherit;border-radius:2px}
 .gres .gnone{padding:10px;color:var(--muted);font-size:13px}
+.gres .ghead{display:flex;justify-content:space-between;align-items:center;padding:6px 10px 2px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.gres .ghead .gclear{width:auto;display:inline;padding:2px 6px;font-size:12px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--accent)}
 .btn{border:1px solid var(--line);background:var(--panel);padding:6px 12px;border-radius:8px;font-weight:600}
 .btn:hover{border-color:#c9c6bc}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -2631,19 +2633,29 @@ function markHits(text, q){
   return h;
 }
 const gs = {sel:0, res:[]};
+function recentIds(){ try{ return JSON.parse(localStorage.getItem(KEY+':recent')||'[]'); }catch(e){ return []; } }
+function saveRecent(id){ try{ localStorage.setItem(KEY+':recent', JSON.stringify([id, ...recentIds().filter(x=>x!==id)].slice(0,8))); }catch(e){} }
+function resultHTML(r, i, q){
+  const j = r.j, sub = [short(j.status), j.hrs?fmtH(num(j.hrs))+' h':'', clientAddress(j)].filter(Boolean).join(' · ');
+  const why = r.hit ? `<div class="gm">${esc(r.hit[0])}: ${markHits(String(r.hit[1]).slice(0,120), q)}</div>` : '';
+  return `<button type="button" role="option" class="${i===gs.sel?'on':''}" data-gopen="${j.id}"><span class="gn">${q?markHits(j.clientName||'(no name)', q):esc(j.clientName||'(no name)')}</span><span class="gs ${j.season===ui.season?'cur':''}">${j.season}</span><div class="gm">${esc(sub)}</div>${why}</button>`;
+}
 function renderSearch(){
   const q = $('#gq').value, box = $('#gres');
-  if(!q.trim()){ box.hidden = true; return; }
+  if(!q.trim()){ // empty box: recent clients
+    gs.res = recentIds().map(id=>S.jobs.find(j=>j.id===id)).filter(Boolean).map(j=>({j, score:0, hit:null}));
+    gs.sel = Math.min(gs.sel, Math.max(0, gs.res.length-1));
+    if(!gs.res.length){ box.hidden = true; return; }
+    box.innerHTML = `<div class="ghead"><span>Recent</span><button type="button" class="gclear" data-gclear>Clear</button></div>` + gs.res.map((r,i)=>resultHTML(r,i,'')).join('');
+    box.hidden = false; return;
+  }
   gs.res = searchJobs(q); gs.sel = Math.min(gs.sel, Math.max(0, gs.res.length-1));
-  box.innerHTML = gs.res.length ? gs.res.map((r,i)=>{
-    const j = r.j, sub = [short(j.status), j.hrs?fmtH(num(j.hrs))+' h':'', clientAddress(j)].filter(Boolean).join(' · ');
-    const why = r.hit ? `<div class="gm">${esc(r.hit[0])}: ${markHits(String(r.hit[1]).slice(0,120), q)}</div>` : '';
-    return `<button type="button" role="option" class="${i===gs.sel?'on':''}" data-gopen="${j.id}"><span class="gn">${markHits(j.clientName||'(no name)', q)}</span><span class="gs ${j.season===ui.season?'cur':''}">${j.season}</span><div class="gm">${esc(sub)}</div>${why}</button>`;
-  }).join('') : `<div class="gnone">No client matches “${esc(q)}”.</div>`;
+  box.innerHTML = gs.res.length ? gs.res.map((r,i)=>resultHTML(r,i,q)).join('') : `<div class="gnone">No client matches “${esc(q)}”.</div>`;
   box.hidden = false;
 }
 function openFromSearch(id){
   const j = S.jobs.find(x=>x.id===id); if(!j) return;
+  saveRecent(id);
   $('#gq').value = ''; $('#gres').hidden = true; $('#gq').blur();
   if(ui.q){ ui.q=''; }
   if(j.season!==ui.season){ ui.season = j.season; savePrefs(); renderAll(); }
@@ -2661,7 +2673,9 @@ $('#gq').addEventListener('keydown', e=>{
   else if(e.key==='Escape'){ e.stopPropagation(); $('#gq').value=''; $('#gres').hidden=true; if(ui.q){ ui.q=''; renderMain(); } $('#gq').blur(); }
 });
 $('#gres').addEventListener('mousedown', e=>e.preventDefault()); // keep focus so the click lands
-$('#gres').addEventListener('click', e=>{ const b=e.target.closest('[data-gopen]'); if(b) openFromSearch(+b.dataset.gopen); });
+$('#gres').addEventListener('click', e=>{
+  if(e.target.closest('[data-gclear]')){ try{ localStorage.removeItem(KEY+':recent'); }catch(err){} $('#gres').hidden = true; return; }
+  const b=e.target.closest('[data-gopen]'); if(b) openFromSearch(+b.dataset.gopen); });
 $('#gq').addEventListener('blur', ()=>setTimeout(()=>{ $('#gres').hidden = true; }, 120));
 document.addEventListener('keydown', e=>{
   const typing = e.target.closest && e.target.closest('input,textarea,select,[contenteditable="true"]');
