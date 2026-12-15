@@ -158,20 +158,31 @@ td.nw{white-space:nowrap}
 .stagebar button.past{background:var(--ok-soft);color:var(--ok);border-color:transparent}
 .stagebar button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .stagebar button:disabled{cursor:default}
-.track{margin:6px 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.tsteps{display:flex;flex:1 1 auto;min-width:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
-.tsteps button{flex:1 1 0;min-width:0;border:none;border-right:1px solid var(--line);background:none;padding:8px 6px;font:inherit;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
-.tsteps button:last-child{border-right:none}
-.tsteps button i{font-style:normal;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--line);font-size:11px;color:var(--muted);flex:0 0 auto}
-.tsteps button.past{color:var(--ok);background:var(--ok-soft)}
-.tsteps button.past i{background:var(--ok);color:#fff}
-.tsteps button.on{background:var(--accent);color:#fff}
-.tsteps button.on i{background:#fff;color:var(--accent)}
-.tsteps button:not(:disabled):not(.on):hover{background:var(--accent-soft)}
-.tnone{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 10px;font:inherit;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer}
-.tnone.on{background:var(--ink,#333);color:#fff;border-color:transparent}
-.track:has(.tnone.on) .tsteps{opacity:.45}
-.thint{flex:1 0 100%;font-size:12px;color:var(--muted)}
+.track{margin:8px 0 6px;padding:12px 12px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.track.off{padding:10px 12px}
+.tsteps{position:relative;display:grid;grid-template-columns:repeat(var(--n),1fr);margin:2px 0 8px}
+.tsteps::before,.tsteps::after{content:'';position:absolute;top:14px;height:3px;border-radius:3px;left:calc(50% / var(--n));right:calc(50% / var(--n))}
+.tsteps::before{background:var(--line)}
+.tsteps::after{background:var(--ok);right:auto;width:var(--fill);transition:width .25s}
+.tsteps button{position:relative;z-index:1;border:none;background:none;padding:0 2px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--muted);min-width:0}
+.tsteps button i{font-style:normal;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--panel);border:2px solid var(--line);font-size:13px;font-weight:700;color:var(--muted);transition:transform .15s,background .15s,border-color .15s}
+.tsteps button span{font-size:12px;font-weight:600;text-align:center;line-height:1.2}
+.tsteps button.past i{background:var(--ok);border-color:var(--ok);color:#fff}
+.tsteps button.past span{color:var(--ok)}
+.tsteps button.on i{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 0 0 5px var(--accent-soft)}
+.tsteps button.on span{color:var(--ink,#222)}
+.tsteps button:not(:disabled):hover i{transform:scale(1.08);border-color:var(--accent)}
+.tsteps button:disabled{cursor:default}
+.thint{font-size:12.5px;color:var(--muted);text-align:center}
+.track.off .thint{text-align:left;margin-top:6px}
+.tswitch{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:10px}
+.track.off .tswitch{margin-bottom:0}
+.tswitch input{position:absolute;opacity:0;width:1px;height:1px}
+.tswitch .sl{width:36px;height:20px;border-radius:999px;background:var(--line);position:relative;transition:background .15s}
+.tswitch .sl::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
+.tswitch input:checked + .sl{background:var(--accent)}
+.tswitch input:checked + .sl::after{left:18px}
+.tswitch input:focus-visible + .sl{outline:2px solid var(--accent);outline-offset:2px}
 .rate-quick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
 .rate-calc{font-size:14px;padding:8px 10px;border-radius:8px;background:var(--accent-soft)}
 .chippick{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}
@@ -183,7 +194,7 @@ td.nw{white-space:nowrap}
 .trow{display:flex;align-items:center;gap:10px;margin-top:2px}
 .trow .pwh{margin-left:auto;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}
 .trow .pwh input{width:64px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inherit}
-@media (max-width:640px){ .tsteps button{flex-direction:column;gap:2px;font-size:11px;padding:6px 2px;white-space:normal} }
+@media (max-width:640px){ .tsteps button span{font-size:11px} .tsteps button i{width:26px;height:26px} .tsteps::before,.tsteps::after{top:12px} }
 .mnav{display:none}
 .btn.link{border:none;background:none;color:var(--accent);padding:0 4px}
 .cc{background:#faf9f6;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0 6px}
@@ -561,7 +572,7 @@ ui.view = 'todo'; // always open on the to-do list
 
 function clone(o){return JSON.parse(JSON.stringify(o))}
 function docId(kind,item){ return String(kind==='seasonFigures'? item.season : (kind==='variance'||kind==='history')? item.jobId : item.id) }
-const VAR_FIELDS = ['quotingVarianceFlag','quotingVarianceAmount','quotingVarianceNote'];
+const VAR_FIELDS = ['quotingVarianceFlag','quotingVarianceAmount','quotingVarianceNote','quotingVariancePieces'];
 function bodyFor(kind,item){
   const b = clone(item);
   if(kind==='jobs') VAR_FIELDS.forEach(k=>delete b[k]);
@@ -570,10 +581,10 @@ function bodyFor(kind,item){
 function mergeVariance(){
   for(const j of S.jobs){
     const v = S.variance.find(x=>x.jobId===j.id);
-    j.quotingVarianceFlag = !!(v && v.flag); j.quotingVarianceAmount = v ? (v.amount ?? null) : null; j.quotingVarianceNote = v ? (v.note||'') : '';
+    j.quotingVarianceFlag = !!(v && v.flag); j.quotingVarianceAmount = v ? (v.amount ?? null) : null; j.quotingVarianceNote = v ? (v.note||'') : ''; j.quotingVariancePieces = v ? (v.pieces ?? null) : null;
   }
 }
-function putVariance(j){ put('variance', {jobId:j.id, flag:!!j.quotingVarianceFlag, amount:j.quotingVarianceAmount ?? null, note:j.quotingVarianceNote||''}); }
+function putVariance(j){ put('variance', {jobId:j.id, flag:!!j.quotingVarianceFlag, amount:j.quotingVarianceAmount ?? null, note:j.quotingVarianceNote||'', pieces:j.quotingVariancePieces ?? null}); }
 
 // ---- change history: one doc per job holding its latest entries
 const saved = new Map();
@@ -1225,7 +1236,7 @@ function openJob(id){
   const si = stageIndex(j.status);
   $('#dBody').innerHTML = `<div class="stagebar" role="group" aria-label="Stage">${STAGES.map((st,i)=>`<button type="button" data-setstage="${esc(st)}" class="${i===si?'on':i<si?'past':''}" ${writeOK()?'':'disabled'} aria-pressed="${i===si}">${esc(short(st))}</button>`).join('')}</div>
   <div id="ccard">${clientCardHTML(j)}</div>
-  <nav class="dnav" aria-label="Sections">${[['dSteps','Next steps'],['dLog','Log'],['dPaint','Paint'],['dTp','Test patch'],['dPrep','Prep'],['dDetails','Details'],['dRate','Rate'],['dPay','Payment'],['dHist','History']].map(([id,l])=>`<a href="#${id}" data-dnav="${id}">${l}</a>`).join('')}</nav>
+  <nav class="dnav" aria-label="Sections">${[['dSteps','Next steps'],['dLog','Log'],['dPaint','Paint'],['dTp','Test patch'],['dPrep','Prep'],['dDetails','Details'],['dPay','Payment'],['varSet','Rate'],['dHist','History']].map(([id,l])=>`<a href="#${id}" data-dnav="${id}">${l}</a>`).join('')}</nav>
   <div id="focusbar"></div>
   <div id="dSteps">${(()=>{ const st=jobSteps(j); return st.length?`<div class="nextbox"><b>Next steps</b>${stepsHTML(st,j,99,st,false)}</div>`:'<div class="tp-ok">Nothing waiting on this job.</div>'; })()}</div>
 
@@ -1267,14 +1278,16 @@ function openJob(id){
     <label class="field full"><span>Special conditions</span><textarea data-f="specialConditions" rows="3">${esc(j.specialConditions)}</textarea></label>
   </div></fieldset>
 
-  <fieldset id="dRate"><legend>Retail rate</legend>${rateHTML(j)}</fieldset>
-
   <fieldset id="dPay"><legend>Payment, payroll and schedule</legend>
   <div class="checks">${FLAGS.slice(4).map(flagBox(j)).join('')}</div></fieldset>
-  ${(me.isOwner||me.canEdit||j.quotingVarianceFlag)?`<fieldset id="varSet" ${me.isOwner?'':'disabled'}><legend>Quoting variance (owner only, by closeout)</legend><div class="grid">
+  ${(me.isOwner||me.canEdit||j.quotingVarianceFlag)?`<fieldset id="varSet" ${me.isOwner?'':'disabled'}><legend>Retail rate and quoting variance (owner only)</legend>
+    ${rateHTML(j)}
+    <div class="grid" style="margin-top:12px">
     <label class="chk full"><input type="checkbox" data-f="quotingVarianceFlag" ${j.quotingVarianceFlag?'checked':''}> Job was underquoted</label>
+    <label class="field"><span>Pieces added</span><input type="number" inputmode="decimal" step="0.25" min="0" data-f="quotingVariancePieces" value="${j.quotingVariancePieces??''}" placeholder="e.g. 6"></label>
     <label class="field"><span>Variance ($)</span><input type="number" step="0.01" data-f="quotingVarianceAmount" value="${j.quotingVarianceAmount??''}"></label>
-    <label class="field full"><span>Note</span><input type="text" data-f="quotingVarianceNote" value="${esc(j.quotingVarianceNote)}"></label>
+    <div class="full rate-calc" id="varCalc">${varCalcText(j)}</div>
+    <label class="field full"><span>Note</span><input type="text" data-f="quotingVarianceNote" value="${esc(j.quotingVarianceNote)}" placeholder="e.g. missed the back fence, rework on trim"></label>
   </div></fieldset>`:''}
   <fieldset id="dHist"><legend>Change history</legend><details class="fold"><summary>Show what changed and who changed it</summary><div class="hist" id="hist"></div></details></fieldset>
   <div style="margin-top:22px;display:flex;justify-content:space-between"><span class="hint">Job #${j.id}</span><button class="btn danger" id="delJob">Delete job</button></div>`;
@@ -1289,6 +1302,10 @@ function openJob(id){
     const f = b.closest('[data-chip]').dataset.chip, v = b.dataset.cv;
     if(j[f]===v) return;
     applyChanges([['jobs', j, {[f]: v}]], `${f==='timeline'?'Timeline':'Category'}: ${noNum(v)}.`);
+  });
+  $('#dBody').querySelectorAll('[data-track] [data-tneed]').forEach(cb=>cb.onchange=()=>{
+    if(!writeOK()) return;
+    applyChanges([['jobs', j, {pwStatus: cb.checked ? '1. PW Required' : '0. No PW Req'}]], cb.checked ? 'Pressure washing: needed.' : 'Pressure washing: not needed.');
   });
   $('#dBody').querySelectorAll('[data-track] [data-tv]').forEach(b=>b.onclick=async()=>{
     if(!writeOK()) return;
@@ -1325,7 +1342,7 @@ function clientCardHTML(j){
     j.phone ? `<a href="tel:${esc(String(j.phone).replace(/[^\d+]/g,''))}">📞 ${esc(j.phone)}</a>` : '',
     j.email ? `<a href="mailto:${esc(j.email)}">✉ ${esc(j.email)}</a>` : ''].filter(Boolean);
   return `<div class="cc">
-    <div class="cc-top"><b>${fmtH(num(j.hrs))} h</b> · ${esc(j.jobType||'type not set')} · <span class="chip" style="background:${TL_COLOR[j.timeline]||'#90a4ae'};color:#fff">${esc(short(j.timeline)||'no timeline')}</span> · ${esc(j.category||'no category')}${j.simonRef?` · SIMON #${esc(j.simonRef)}`:''}${num(j.retailRate)>0?` · <a href="#dRate" data-dnav="dRate">${money(num(j.retailRate))}/h${rateValue(j)!=null?' ≈ '+money(rateValue(j)):''}</a>`:''}</div>
+    <div class="cc-top"><b>${fmtH(num(j.hrs))} h</b> · ${esc(j.jobType||'type not set')} · <span class="chip" style="background:${TL_COLOR[j.timeline]||'#90a4ae'};color:#fff">${esc(short(j.timeline)||'no timeline')}</span> · ${esc(j.category||'no category')}${j.simonRef?` · SIMON #${esc(j.simonRef)}`:''}${num(j.retailRate)>0?` · <a href="#varSet" data-dnav="varSet">${money(num(j.retailRate))}/h${rateValue(j)!=null?' ≈ '+money(rateValue(j)):''}</a>`:''}</div>
     <div class="cc-contact">${contact.length ? contact.join('') : `<a href="#dDetails" data-dnav="dDetails" class="muted">+ Add address, phone and email</a>`}</div>
     ${j.startNote||j.confirmedDates||j.specialConditions?`<div class="cc-grid">
       ${j.startNote?`<div><span>Tentative start</span>${esc(j.startNote)}</div>`:''}
@@ -1356,24 +1373,26 @@ function refreshCard(j){ const c=$('#ccard'); if(c && ui.open===j.id) c.innerHTM
 const TP_STEPS = [['1. TP Required','Needed','Pick colours, order the test patch paint, then book a visit.'],['2. TP Scheduled','Booked','Do the test patch, then mark it done.'],['3. TP Completed','Done','Waiting on the client to approve the colour.'],['4. TP Approved','Client approved','Approved. Project paint can be ordered.']];
 const PW_STEPS = [['1. PW Required','Needed','Book it 5 to 10 days before painting, Monday to Friday preferred.'],['2. PW Scheduled','Booked','Mark it done after the visit.'],['3. PW Completed','Done','Pressure washing is done.']];
 function trackHTML(field, steps, value, none){
-  const i = steps.findIndex(s=>s[0]===value), w = writeOK();
-  const hint = value===none?.[0] ? none[2] : i>=0 ? steps[i][2] : 'Not set yet. Click where this job is at.';
-  return `<div class="track" data-track="${field}" role="group">
-    ${none?`<button type="button" class="tnone ${value===none[0]?'on':''}" data-tv="${esc(none[0])}" ${w?'':'disabled'} aria-pressed="${value===none[0]}">${esc(none[1])}</button>`:''}
-    <div class="tsteps">${steps.map((s,k)=>`<button type="button" class="${k===i?'on':k<i?'past':''}" data-tv="${esc(s[0])}" ${w?'':'disabled'} aria-pressed="${k===i}"><i>${k<i?'✓':k+1}</i>${esc(s[1])}</button>`).join('')}</div>
-    <div class="thint">${esc(hint)}</div></div>`;
+  const i = steps.findIndex(s=>s[0]===value), w = writeOK(), off = none && value===none[0];
+  const hint = off ? none[2] : i>=0 ? steps[i][2] : 'Not set yet. Tap the step this job is at.';
+  const fill = i<=0 ? 0 : (i/steps.length)*100; // line from the first circle to the current one
+  return `<div class="track ${off?'off':''}" data-track="${field}">
+    ${none?`<label class="tswitch"><input type="checkbox" data-tneed ${off?'':'checked'} ${w?'':'disabled'}><span class="sl"></span>${off?'Not needed':'Needed'}</label>`:''}
+    ${off?'':`<div class="tsteps" role="group" style="--n:${steps.length};--fill:${fill}%">${steps.map((s,k)=>`<button type="button" class="${k===i?'on':k<i?'past':''}" data-tv="${esc(s[0])}" ${w?'':'disabled'} aria-pressed="${k===i}" title="${esc(s[2])}"><i>${k<i?'✓':k+1}</i><span>${esc(s[1])}</span></button>`).join('')}</div>`}
+    <div class="thint">${i===steps.length-1&&!off?'✓ ':''}${esc(hint)}</div></div>`;
 }
-// Retail rate: what we charge per hour on this job (depends on product, access, etc.)
 function rateValue(j){ const r = num(j.retailRate), h = num(j.hrs); return r>0 && h>0 ? r*h : null; }
 function rateCalcText(j){ const r = num(j.retailRate), v = rateValue(j); return r>0 ? (v!=null ? `${fmtH(num(j.hrs))} h × ${money(r)}/h = <b>${money(v)}</b>` : `${money(r)}/h. Add quoted hours to see the job total.`) : 'No rate yet.'; }
+function varCalcText(j){
+  const pc = num(j.quotingVariancePieces), r = num(j.retailRate);
+  if(!(pc>0)) return 'Enter the pieces added and the variance works itself out at this job\'s retail rate.';
+  return r>0 ? `${fmtH(pc)} piece${pc===1?'':'s'} × ${money(r)} retail rate = <b>${money(pc*r)}</b> variance` : 'Add the retail rate above to work out the variance.';
+}
 function rateHTML(j){
   const used = [...new Set(S.jobs.filter(x=>x!==j && num(x.retailRate)>0).map(x=>num(x.retailRate)))].sort((a,b)=>a-b).slice(0,10);
-  const notes = [...new Set(S.jobs.map(x=>String(x.rateNote||'').trim()).filter(Boolean))].slice(0,30);
   return `<div class="grid">
     <label class="field"><span>Rate ($ per hour)</span><input type="number" inputmode="decimal" step="0.5" min="0" data-f="retailRate" value="${esc(j.retailRate??'')}" placeholder="e.g. 65"></label>
-    <label class="field"><span>Based on</span><input type="text" data-f="rateNote" list="dlRateNotes" value="${esc(j.rateNote||'')}" placeholder="e.g. Premium product, 2 coats, high access"></label>
-    <datalist id="dlRateNotes">${notes.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
-    ${used.length && writeOK() ? `<div class="full rate-quick"><span class="muted">Rates you've used:</span> ${used.map(r=>`<button type="button" class="btn sm" data-rate="${r}">${money(r)}</button>`).join('')}</div>` : ''}
+ ${used.length && me.isOwner && writeOK() ? `<div class="full rate-quick"><span class="muted">Rates you've used:</span> ${used.map(r=>`<button type="button" class="btn sm" data-rate="${r}">${money(r)}</button>`).join('')}</div>` : ''}
     <div class="full rate-calc" id="rateCalc">${rateCalcText(j)}</div>
   </div>`;
 }
@@ -1468,8 +1487,14 @@ function wireDrawer(j){
       if(k==='hrs') v = v===''?0:parseFloat(v);
       if(k==='season'){ v = parseInt(v); if(!v) return; }
       if(k==='quotingVarianceAmount') v = v===''?null:parseFloat(v);
-      if(k==='retailRate') v = v===''?null:parseFloat(v);
+      if(k==='retailRate'||k==='quotingVariancePieces') v = v===''?null:parseFloat(v);
       if(k==='status'){ setStatus(j,v); } else j[k]=v;
+      if(k==='quotingVariancePieces' || (k==='retailRate' && num(j.quotingVariancePieces)>0)){
+        const pc = num(j.quotingVariancePieces), r = num(j.retailRate);
+        if(pc>0 && r>0){ j.quotingVarianceAmount = Math.round(pc*r*100)/100; j.quotingVarianceFlag = true; const a=body.querySelector('[data-f="quotingVarianceAmount"]'), f=body.querySelector('[data-f="quotingVarianceFlag"]'); if(a) a.value = j.quotingVarianceAmount; if(f) f.checked = true; }
+        const vc=$('#varCalc'); if(vc) vc.innerHTML = varCalcText(j);
+        if(me.isOwner) putVariance(j);
+      }
       if(VAR_FIELDS.includes(k)){ putVariance(j); soon(); return; }
       if(k==='clientName'){ $('#dTitle').textContent=v; S.paintOrders.filter(p=>p.jobId===j.id).forEach(p=>p.client=v); S.testPatches.filter(t=>t.jobId===j.id).forEach(t=>t.clientName=v); }
       if(k==='category') $('#catHint').textContent = CAT_HINT[v]||'';
@@ -1974,7 +1999,7 @@ $('#importFile').onchange = async e=>{
   const next = {jobs:d.jobs, paintOrders:d.paintOrders||[], testPatches:d.testPatches||[]};
   if(me.isOwner){
     next.seasonFigures = d.seasonFigures||[];
-    next.variance = d.jobs.filter(j=>j.quotingVarianceFlag||j.quotingVarianceAmount!=null||j.quotingVarianceNote).map(j=>({jobId:j.id, flag:!!j.quotingVarianceFlag, amount:j.quotingVarianceAmount??null, note:j.quotingVarianceNote||''}));
+    next.variance = d.jobs.filter(j=>j.quotingVarianceFlag||j.quotingVarianceAmount!=null||j.quotingVarianceNote||j.quotingVariancePieces!=null).map(j=>({jobId:j.id, flag:!!j.quotingVarianceFlag, amount:j.quotingVarianceAmount??null, note:j.quotingVarianceNote||'', pieces:j.quotingVariancePieces??null}));
   }
   const ops = [];
   for(const kind of Object.keys(next)){
@@ -2082,7 +2107,7 @@ $('#addJob').onclick = ()=>{
   const id = nextId(S.jobs);
   const j = {id, season:ui.season, clientName:'', simonRef:'', status:'1. New', timeline:'', category:'Flexible Range', confirmedDates:'', hrs:0, jobType:'', specialConditions:'', pwStatus:'', pwHrs:'', tpStatus:'1. TP Required',
     flagHazardAnalysis:false, flagNextDoorFlyers:false, flagTpPaintOrdered:false, flagProjectPaintOrdered:false, flagFinalPayment:false, flagPayrollHours:false, inSchedule:false, flagSimonJobsite:false,
-    sortOrder:-1, quotingVarianceFlag:false, quotingVarianceAmount:null, quotingVarianceNote:''};
+    sortOrder:-1, quotingVarianceFlag:false, quotingVarianceAmount:null, quotingVarianceNote:'', quotingVariancePieces:null};
   if(!writeOK()) return toast('Jobs can only be added by people who can edit this board.');
   j.sortOrder = Math.min(0, ...S.jobs.filter(x=>x.season===ui.season).map(x=>x.sortOrder??0)) - 1;
   S.jobs.push(j); put('jobs', j, 0); renderAll(); openJob(id);
