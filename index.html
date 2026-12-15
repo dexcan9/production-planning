@@ -160,6 +160,11 @@ td.nw{white-space:nowrap}
 .stagebar button.past{background:var(--ok-soft);color:var(--ok);border-color:transparent}
 .stagebar button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .stagebar button:disabled{cursor:default}
+.gate{margin:8px 0 2px;padding:8px 10px;border-radius:10px;background:var(--accent-soft);font-size:13px}
+.gate b{font-weight:600}
+.gate ul{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px}
+.gate li{color:var(--muted)}
+.gate li.ok{color:var(--ok);font-weight:600}
 .track{margin:8px 0 6px;padding:12px 12px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
 .track.off{padding:10px 12px}
 .tsteps{position:relative;display:grid;grid-template-columns:repeat(var(--n),1fr);margin:2px 0 8px}
@@ -476,6 +481,11 @@ fieldset:disabled{opacity:.85}
   .filters input[type=search]{min-width:0;flex:1 1 100%}
 }
 </style>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js">
 </head>
 <body>
 <!-- Firebase sign-in and data layer. Gives the board the same small API it used on claude.ai. -->
@@ -522,13 +532,14 @@ fieldset:disabled{opacity:.85}
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signOut, updateProfile, connectAuthEmulator } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js';
-import { initializeFirestore, collection, doc, onSnapshot, setDoc, deleteDoc, getDoc, getDocs, connectFirestoreEmulator, persistentLocalCache } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js';
+import { initializeFirestore, collection, doc, onSnapshot, setDoc, deleteDoc, getDoc, getDocs, connectFirestoreEmulator, persistentLocalCache, persistentMultipleTabManager, terminate, clearIndexedDbPersistence } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 
 const $a = s => document.getElementById(s);
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const fs = initializeFirestore(app, { ignoreUndefinedProperties: true });
+// Keep a copy of the board on this device, so a reload shows it at once and the server only sends what changed.
+const fs = initializeFirestore(app, { ignoreUndefinedProperties: true, localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 if (window.__FB_EMULATOR) { connectAuthEmulator(auth, 'http://127.0.0.1:9099', {disableWarnings:true}); connectFirestoreEmulator(fs, '127.0.0.1', 8080); }
 
 let mode = 'in', started = false;
@@ -560,13 +571,16 @@ $a('authForgot').onclick = async () => {
 $a('authVerified').onclick = async () => { await auth.currentUser.reload(); await auth.currentUser.getIdToken(true); gate(auth.currentUser); };
 $a('authResend').onclick = async () => { try { await sendEmailVerification(auth.currentUser); show('Sent. Open the link in the email, then come back here.', true); } catch (e) { show(nice(e), true); } };
 $a('authOut').onclick = () => signOut(auth);
-window.__signOut = () => signOut(auth).then(() => location.reload());
+const forget = () => { try { Object.keys(localStorage).filter(k => k.startsWith('pp_role:') || k === 'pp_boot').forEach(k => localStorage.removeItem(k)); } catch (e) {} };
+// Signing out also wipes this device's copy of the board.
+window.__signOut = async () => { forget(); await signOut(auth); try { await terminate(fs); await clearIndexedDbPersistence(fs); } catch (e) {} location.reload(); };
 
 const snapAdapt = s => ({ docs: s.docs.map(d => ({ id: d.id, exists: true, data: () => d.data() })), metadata: { fromCache: s.metadata.fromCache } });
 function dbApi() {
   return {
     collection: name => ({
-      onSnapshot: (cb, err) => onSnapshot(collection(fs, name), s => cb(snapAdapt(s)), err),
+      // includeMetadataChanges: with the device copy, this is how the board hears that the server has confirmed it.
+      onSnapshot: (cb, err) => onSnapshot(collection(fs, name), { includeMetadataChanges: true }, s => cb(snapAdapt(s)), err),
       doc: id => ({ set: v => setDoc(doc(fs, name, String(id)), v), delete: () => deleteDoc(doc(fs, name, String(id))) })
     }),
     doc: path => ({
@@ -577,10 +591,9 @@ function dbApi() {
   };
 }
 
-async function gate(user) {
-  if (!user) { setMode(mode); return show('Sign in to see the board.'); }
-  if (!user.emailVerified) return show(`We sent a link to ${user.email}. Open it to confirm your email, then press "I've verified my email".`, true);
-  const email = user.email.toLowerCase();
+// The role last seen on this device lets the board open at once; the server check runs alongside and wins if it differs.
+const roleKey = email => 'pp_role:' + email;
+async function lookUpRole(user, email) {
   let role = null, name = user.displayName || email;
   try {
     const m = await getDoc(doc(fs, 'members', email));
@@ -589,8 +602,29 @@ async function gate(user) {
       // Only the owner's email may create its own member record (see firestore.rules).
       try { await setDoc(doc(fs, 'members', email), { email, role: 'owner', name, addedAt: Date.now() }); role = 'owner'; } catch (e) { role = null; }
     }
-  } catch (e) { role = null; }
-  if (!role) return show(`${user.email} is signed in but has not been given access. Ask the owner to add this email in Team.`, true);
+  } catch (e) { return { failed: true }; }
+  return { role, name };
+}
+async function gate(user) {
+  if (!user) { forget(); setMode(mode); return show('Sign in to see the board.'); }
+  if (!user.emailVerified) return show(`We sent a link to ${user.email}. Open it to confirm your email, then press "I've verified my email".`, true);
+  const email = user.email.toLowerCase();
+  let cached = null; try { cached = JSON.parse(localStorage.getItem(roleKey(email)) || 'null'); } catch (e) {}
+  if (cached && cached.role) {
+    start(email, cached.role, cached.name);
+    lookUpRole(user, email).then(r => {
+      if (r.failed) return; // offline: keep going on this device's copy
+      if (r.role !== cached.role) { try { r.role ? localStorage.setItem(roleKey(email), JSON.stringify(r)) : localStorage.removeItem(roleKey(email)); } catch (e) {} location.reload(); }
+      else if (r.name !== cached.name) try { localStorage.setItem(roleKey(email), JSON.stringify(r)); } catch (e) {}
+    });
+    return;
+  }
+  const r = await lookUpRole(user, email);
+  if (!r.role) return show(`${user.email} is signed in but has not been given access. Ask the owner to add this email in Team.`, true);
+  try { localStorage.setItem(roleKey(email), JSON.stringify({ role: r.role, name: r.name })); } catch (e) {}
+  start(email, r.role, r.name);
+}
+function start(email, role, name) {
   $a('auth').hidden = true;
   if (started) return; started = true;
   const me = { id: email, name, avatarUrl: '', isOwner: role === 'owner', canEdit: role === 'owner' || role === 'editor' };
@@ -605,7 +639,7 @@ async function gate(user) {
     downloads: { save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/plain' })); a.download = filename; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); } }
   });
 }
-onAuthStateChanged(auth, u => { if (started && !u) return location.reload(); gate(u); });
+onAuthStateChanged(auth, u => { if (started && !u) { forget(); return location.reload(); } gate(u); });
 </script>
 
 <header>
@@ -1043,18 +1077,20 @@ function jobSteps(j){
 const AUTO_FROM = 2027;
 function autoNext(j){
   const si = stageIndex(j.status), pos = S.paintOrders.filter(p=>p.jobId===j.id), t0 = openPatch(j), approved = j.tpStatus==='4. TP Approved';
+  if(si===0 && pos.length) return '2. Choosing Colors';
   if(si===1 && pos.length && pos.every(colourPicked) && (approved || (patchDated(t0) && pos.every(p=>p.orderedForTp || !(num(p.tpGal)>0))))) return '3. Test Patch';
   if(si===2 && approved) return '4. Pressure Wash';
   if(si===3 && !readyIssues(j).length) return '5. Ready';
   if(si===4){ const s = startTime(j); if(s!=null && daysUntil(s)<=0 && !readyIssues(j).length) return '6. Payroll'; }
   if(si===5 && j.walkDone) return '7. Completed';
+  if(si===6 && j.flagFinalPayment && j.flagPayrollHours) return '8. Closed';
   return null;
 }
-const AUTO_SAY = {'3. Test Patch':'Xander is flagged to do the test patch.','4. Pressure Wash':'It is on your Scheduling list.','5. Ready':'Start date, pressure washing and paint are set.','6. Payroll':'The crew has started. Xander is the contact on site.','7. Completed':'The walkthrough is done.'};
+const AUTO_SAY = {'2. Choosing Colors':'Colour selection has started.','8. Closed':'Paid and payroll entered.','3. Test Patch':'Xander is flagged to do the test patch.','4. Pressure Wash':'It is on your Scheduling list.','5. Ready':'Start date, pressure washing and paint are set.','6. Payroll':'The crew has started. Xander is the contact on site.','7. Completed':'The walkthrough is done.'};
 let autoBusy = false; const autoT = new Map();
-function runAuto(j){
+function runAuto(j, quiet){
   if(!j || !writeOK() || num(j.season)<AUTO_FROM) return false;
-  const patch = {}, t0 = openPatch(j);
+  const patch = derived(j), t0 = openPatch(j);
   if(t0 && patchDated(t0) && !t0.done && ['','1. TP Required'].includes(j.tpStatus||'') && stageIndex(j.status)<=2) patch.tpStatus = '2. TP Scheduled';
   if(t0 && t0.done && j.tpStatus==='2. TP Scheduled') patch.tpStatus = '3. TP Completed';
   const probe = Object.assign(clone(j), patch); let moved = null;
@@ -1062,14 +1098,56 @@ function runAuto(j){
   if(moved) patch.status = moved;
   if(!Object.keys(patch).length) return false;
   autoBusy = true; Object.assign(j, patch); put('jobs', j, 0); autoBusy = false;
-  if(moved) toast(`${j.clientName||'Job'} moved to ${short(moved)}. ${AUTO_SAY[moved]||''}`);
-  return true;
+  if(moved && !quiet) toast(`${j.clientName||'Job'} moved to ${short(moved)}. ${AUTO_SAY[moved]||''}`);
+  else if(!quiet && patch.pwStatus==='3. PW Completed') toast(`${j.clientName||'Job'}: pressure washing date has passed, so it is marked done.`);
+  return moved || true;
+}
+// Things the board can tell from what is already entered, so nothing is ticked twice:
+// paint lines ordered -> the job's paint ticks; a pressure washing date -> booked; that date passed -> done.
+function derived(j){
+  const patch = {}, pos = S.paintOrders.filter(p=>p.jobId===j.id);
+  const tpLines = pos.filter(p=>p.orderedForTp || num(p.tpGal)>0);
+  if(!j.flagTpPaintOrdered && tpLines.length && tpLines.every(p=>p.orderedForTp)) patch.flagTpPaintOrdered = true;
+  const projLines = pos.filter(p=>p.orderedForProject || num(projQty(p).q)>0), pl = projLines.length ? projLines : pos;
+  if(!j.flagProjectPaintOrdered && pl.length && pl.every(p=>p.orderedForProject)) patch.flagProjectPaintOrdered = true;
+  const pwd = String(j.pwDate||'').trim();
+  if(pwd && j.pwStatus==='1. PW Required') patch.pwStatus = '2. PW Scheduled';
+  const pwt = parseDay(pwd, j.season);
+  if(pwt!=null && (patch.pwStatus||j.pwStatus)==='2. PW Scheduled' && daysUntil(pwt)<0) patch.pwStatus = '3. PW Completed';
+  return patch;
+}
+// What moves a job to its next stage, worked out from the job: shown at the top of the job so nothing is guesswork.
+function gateItems(j){
+  const si = stageIndex(j.status), pos = S.paintOrders.filter(p=>p.jobId===j.id), t0 = openPatch(j), approved = j.tpStatus==='4. TP Approved';
+  const it = (ok, text) => ({ok:!!ok, text});
+  if(si===0) return [it(pos.length,'A paint selection is added')];
+  if(si===1){ if(approved) return [it(true,'Colour confirmed')];
+    const tpl = pos.filter(p=>num(p.tpGal)>0);
+    return [it(pos.length && pos.every(colourPicked), pos.length ? `Every colour picked (${pos.filter(colourPicked).length} of ${pos.length})` : 'Every colour picked'), ...(tpl.length?[it(tpl.every(p=>p.orderedForTp),'Test patch paint ordered')]:[]), it(patchDated(t0),'Test patch booked with a date')]; }
+  if(si===2) return [it(t0 && t0.done,'Xander does the test patch'), it(approved,'Client approves the colour')];
+  const ready = [it(approved,'Colour confirmed'), it(String(j.startDate||'').trim(),'Start date set'), ...(j.pwStatus==='1. PW Required'||j.pwStatus==='2. PW Scheduled'?[it(j.pwStatus==='2. PW Scheduled' && String(j.pwDate||'').trim(),'Pressure washing date set')]:[]), it(j.flagProjectPaintOrdered,'Opening paint ordered')];
+  if(si===3) return ready;
+  if(si===4){ const st = startTime(j); return [...ready, it(st!=null && daysUntil(st)<=0, st!=null ? `Start day arrives (${fmtDay(st)})` : 'Start day arrives')]; }
+  if(si===5) return [it(j.walkDone,'Final walkthrough done')];
+  if(si===6) return [it(j.flagFinalPayment,'Final payment collected'), it(j.flagPayrollHours,'Payroll hours entered')];
+  return [];
+}
+function gateHTML(j){
+  const si = stageIndex(j.status); if(num(j.season)<AUTO_FROM || si>=7) return '';
+  const items = gateItems(j); if(!items.length) return '';
+  const left = items.filter(x=>!x.ok).length;
+  return `<div class="gate"><b>${left ? `Moves to ${esc(short(STAGES[si+1]))} on its own when:` : `Moving to ${esc(short(STAGES[si+1]))}…`}</b><ul>${items.map(x=>`<li class="${x.ok?'ok':''}">${x.ok?'✓':'○'} ${esc(x.text)}</li>`).join('')}</ul></div>`;
 }
 function scheduleAuto(jobId){
   clearTimeout(autoT.get(jobId));
   autoT.set(jobId, setTimeout(()=>{ autoT.delete(jobId); const j = S.jobs.find(x=>x.id===jobId); if(runAuto(j)){ renderAll(); if(ui.open===jobId){ const keep=$('#dBody').scrollTop; openJob(jobId); $('#dBody').scrollTop=keep; } } }, 400));
 }
-function autoSweep(){ let any = false; for(const j of S.jobs) if(stageIndex(j.status)===4 || stageIndex(j.status)===5) any = runAuto(j) || any; if(any) renderAll(); }
+function autoSweep(){
+  let any = false, openHit = false; const moved = [];
+  for(const j of S.jobs){ if(num(j.season)<AUTO_FROM || stageIndex(j.status)>=7) continue; const r = runAuto(j, true); if(r){ any = true; if(j.id===ui.open) openHit = true; if(typeof r==='string') moved.push(`${j.clientName||'Job'} → ${short(r)}`); } }
+  if(any){ renderAll(); if(openHit){ const keep=$('#dBody').scrollTop; openJob(ui.open); $('#dBody').scrollTop=keep; } }
+  if(moved.length) toast(moved.length===1 ? `${moved[0]}.` : `${moved.length} jobs moved on: ${moved.slice(0,3).join(', ')}${moved.length>3?'…':''}`);
+}
 function stepsAs(j, role){ const keep = me.isOwner; me.isOwner = role==='dex'; try{ return jobSteps(j); } finally { me.isOwner = keep; } }
 function waitingOnHTML(j){
   const other = me.isOwner ? 'pm' : 'dex', st = stepsAs(j, other);
@@ -1598,7 +1676,7 @@ function openJob(id){
   const tps = S.testPatches.filter(t=>t.jobId===id);
   const iss = readyIssues(j);
   const si = stageIndex(j.status);
-  $('#dBody').innerHTML = `<div class="stagebar" role="group" aria-label="Stage">${STAGES.map((st,i)=>`<button type="button" data-setstage="${esc(st)}" class="${i===si?'on':i<si?'past':''}" ${writeOK()?'':'disabled'} aria-pressed="${i===si}">${esc(short(st))}</button>`).join('')}</div>
+  $('#dBody').innerHTML = `<div class="stagebar" role="group" aria-label="Stage">${STAGES.map((st,i)=>`<button type="button" data-setstage="${esc(st)}" class="${i===si?'on':i<si?'past':''}" ${writeOK()?'':'disabled'} aria-pressed="${i===si}">${esc(short(st))}</button>`).join('')}</div>${gateHTML(j)}
   <div id="ccard">${clientCardHTML(j)}</div>
   <nav class="dnav" aria-label="Sections">${[['dSteps','Next steps'],['dLog','Log'],['dPaint','Paint'],['dTp','Test patch'],['dPrep','Prep']].concat(si>=4?[['dWalk','Walkthrough']]:[]).concat([['dDetails','Details'],['dPay','Payment'],[me.isOwner?'varSet':'',me.isOwner?'Rate':''],['dHist','History']]).filter(x=>x[0]).map(([id,l])=>`<a href="#${id}" data-dnav="${id}">${l}</a>`).join('')}</nav>
   <div id="focusbar"></div>
@@ -2753,6 +2831,36 @@ function teamPanel(){
   };
   load();
 }
+
+// Instant start: this device keeps a copy of the board from the last visit and shows it while Firebase connects.
+// Only kept for someone who signed in on this device (pp_role:<email>); signing out removes it (fb-shim forget()).
+// Changes cannot be made until the live board has connected (writeOK needs db).
+const BOOT_KEY = 'pp_boot';
+let bootT;
+function saveBootNow(){
+  clearTimeout(bootT);
+  if(dbState!=='ready' || !me.id) return;
+  const {history, ...rest} = S; // history is only read in a job's drawer and can be large
+  try{ localStorage.setItem(BOOT_KEY, JSON.stringify({v:1, me:{id:me.id, name:me.name, isOwner:!!me.realOwner, canEdit:!!me.canEdit}, S:rest})); }catch(e){}
+}
+function saveBoot(){ clearTimeout(bootT); bootT = setTimeout(saveBootNow, 800); }
+addEventListener('pagehide', saveBootNow);
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden') saveBootNow(); });
+const _liveRender = liveRender;
+liveRender = function(){ _liveRender(); saveBoot(); };
+const _renderAll = renderAll;
+renderAll = function(){ _renderAll(); saveBoot(); };
+(function(){
+  try{
+    const d = JSON.parse(localStorage.getItem(BOOT_KEY) || 'null');
+    if(!d || d.v!==1 || !d.me || !localStorage.getItem('pp_role:'+d.me.id)){ localStorage.removeItem(BOOT_KEY); return; }
+    Object.assign(S, d.S); S.history = [];
+    me = {...me, ...d.me, avatarUrl:'', realOwner:!!d.me.isOwner};
+    applyPreview();
+    if(!me.isOwner && ui.view==='todo') ui.view = 'day';
+    if(!seasons().includes(ui.season)) ui.season = seasons()[0];
+  }catch(e){}
+})();
 
 renderAll();
 connect();
