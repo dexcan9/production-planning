@@ -1122,11 +1122,20 @@ function runStep(el){
 }
 // ---------- focus mode: click a to-do item, land on the field, see it ticked off ----------
 // To do is grouped by where the job is in the flow; each job sits under the section of its most urgent step.
+// Order within a section: by the confirmed start date once Dexter sets one, until then by the general timeline
+// (ASAP first, then Sooner the better, May Start, May End ... Anytime). Both are on one calendar, so they mix in date order.
+const TL_DAY = {'0. ASAP':[0,0],'1. Sooner The Better':[0,1],'1. May Start':[5,1],'2. May End':[5,20],'3. Jun Start':[6,1],'4. Jun End':[6,20],'5. July Start':[7,1],'6. July End':[7,20],'7. Aug Start':[8,1],'8. Aug End':[8,20],'9. Anytime':[9,15]};
+function planDate(j){
+  const d = parseDay(j.startDate, j.season); if(d!=null) return d;
+  const t = TL_DAY[j.timeline], y = num(j.season) || new Date().getFullYear();
+  if(!t) return new Date(y, 11, 31).getTime();
+  return t[0]===0 ? new Date(y, 0, 1+t[1]).getTime() : new Date(y, t[0]-1, t[1]).getTime();
+}
 function todoSections(){
   const role = me.isOwner ? 'dex' : 'pm';
   const rows = S.jobs.filter(j=>j.season===ui.season).map(j=>({j, all:jobSteps(j)})).filter(r=>r.all.length);
   const tl = j=>{ const i=TIMELINES.indexOf(j.timeline); return i<0?99:i; };
-  const order = (a,b)=> (a.steps[0].pri-b.steps[0].pri) || ((startTime(a.j)??9e15)-(startTime(b.j)??9e15)) || tl(a.j)-tl(b.j) || (a.j.sortOrder??0)-(b.j.sortOrder??0);
+  const order = (a,b)=> (planDate(a.j)-planDate(b.j)) || tl(a.j)-tl(b.j) || (a.j.sortOrder??0)-(b.j.sortOrder??0);
   const col = rows.map(r=>({j:r.j, all:r.all, steps:r.all.filter(x=>x.col)})).filter(r=>r.steps.length);
   const rest = rows.map(r=>({j:r.j, all:r.all, steps:r.all.filter(x=>!x.col)})).filter(r=>r.steps.length);
   return STEP_SECS[role].map(([sec,title,sub])=>({sec, title, sub, list:(sec==='colour' ? col : rest.filter(r=>r.steps[0].sec===sec)).sort(order)})).filter(x=>x.list.length);
