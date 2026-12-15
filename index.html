@@ -1701,6 +1701,7 @@ function wireDrawer(j){
       if(VAR_FIELDS.includes(k)){ putVariance(j); soon(); return; }
       if(k==='clientName'){ $('#dTitle').textContent=v; S.paintOrders.filter(p=>p.jobId===j.id).forEach(p=>p.client=v); S.testPatches.filter(t=>t.jobId===j.id).forEach(t=>t.clientName=v); }
       if(k==='category') $('#catHint').textContent = CAT_HINT[v]||'';
+      if(k==='address'){ const was = String(el.defaultValue||'').trim(); S.testPatches.filter(t=>t.jobId===j.id && !t.done && (!String(t.address||'').trim() || String(t.address).trim()===was)).forEach(t=>{ t.address = v; put('testPatches', t, 1500); const a = body.querySelector(`[data-tp="${t.id}"] [data-t="address"]`); if(a) a.value = v; }); el.defaultValue = v; }
       if(k==='clientName'){ S.paintOrders.filter(p=>p.jobId===j.id).forEach(p=>put('paintOrders',p,1500)); S.testPatches.filter(t=>t.jobId===j.id).forEach(t=>put('testPatches',t,1500)); }
       if(k==='season'){ S.paintOrders.filter(p=>p.jobId===j.id).forEach(p=>{p.season=v; put('paintOrders',p);}); S.testPatches.filter(t=>t.jobId===j.id).forEach(t=>{t.season=v; put('testPatches',t);}); }
       if(k==='retailRate'||k==='hrs'){ const rc=$('#rateCalc'); if(rc) rc.innerHTML = rateCalcText(j); }
@@ -1752,6 +1753,9 @@ function wireDrawer(j){
   });
   body.querySelectorAll('[data-tp]').forEach(box=>{
     const t = S.testPatches.find(x=>x.id===+box.dataset.tp);
+    // no address on the appointment yet: use the one we have for the client
+    const addr = String(j.address||'').trim();
+    if(!String(t.address||'').trim() && addr && writeOK()){ t.address = addr; put('testPatches', t); const a = box.querySelector('[data-t="address"]'); if(a) a.value = addr; }
     box.querySelectorAll('[data-t]').forEach(el=>{
       el.addEventListener(el.type==='checkbox'||el.tagName==='SELECT'?'change':'input',()=>{
         t[el.dataset.t] = el.type==='checkbox'? el.checked : el.value;
@@ -1785,7 +1789,7 @@ function wireDrawer(j){
   form.querySelector('[data-newpo="more"]').onclick = ()=>save(true);
   form.querySelector('[data-newpo="cancel"]').onclick = ()=>{ form.reset(); form.hidden=true; $('#addPo').hidden=false; };
   $('#addTp').onclick = ()=>{
-    const t = {id:nextId(S.testPatches), jobId:j.id, clientName:j.clientName, season:j.season, address:'', dateTime:'', numTests:'1', areas:types(j).join(', '), whereText:'', paintType:'', withPw:false, notes:'', done:false, clientConfirmed:false, contactStatus:'1. TP Required', sortOrder:nextId(S.testPatches)};
+    const t = {id:nextId(S.testPatches), jobId:j.id, clientName:j.clientName, season:j.season, address:clientAddress(j), dateTime:'', numTests:'1', areas:types(j).join(', '), whereText:'', paintType:'', withPw:false, notes:'', done:false, clientConfirmed:false, contactStatus:'1. TP Required', sortOrder:nextId(S.testPatches)};
     S.testPatches.push(t); put('testPatches', t, 0); openJob(j.id); soon();
   };
   $('#delJob').onclick = async ()=>{
