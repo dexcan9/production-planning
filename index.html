@@ -185,6 +185,18 @@ td.nw{white-space:nowrap}
 .tswitch input:focus-visible + .sl{outline:2px solid var(--accent);outline-offset:2px}
 .rate-quick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
 .rate-calc{font-size:14px;padding:8px 10px;border-radius:8px;background:var(--accent-soft)}
+.tlpick{display:flex;flex-direction:column;gap:6px;max-width:440px}
+.tl-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tl-m{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.tl-m b{display:block;text-align:center;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:3px 0;border-bottom:1px solid var(--line)}
+.tl-se{display:grid;grid-template-columns:1fr 1fr}
+.tl-se button+button{border-left:1px solid var(--line)}
+.tlpick button{border:none;background:none;font:inherit;font-size:12px;font-weight:600;color:var(--ink,#333);padding:6px 2px;cursor:pointer}
+.tl-open{display:flex;gap:6px}
+.tl-open button{flex:1;border:1px solid var(--line);border-radius:999px;background:var(--panel);padding:5px 8px}
+.tlpick button.on{background:var(--c);color:#fff}
+.tl-open button.on{border-color:var(--c)}
+.tlpick button:not(:disabled):not(.on):hover{background:var(--accent-soft)}
 .chippick{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}
 .chippick button{--c:var(--accent);border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 11px;font:inherit;font-size:13px;font-weight:600;color:var(--ink,#333);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .chippick button::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--c)}
@@ -1267,7 +1279,7 @@ function openJob(id){
     <label class="field"><span>Phone</span><input type="tel" data-f="phone" value="${esc(j.phone||'')}"></label>
     <label class="field"><span>Email</span><input type="email" data-f="email" value="${esc(j.email||'')}"></label>
     <label class="field"><span>Season</span><input type="number" data-f="season" value="${esc(j.season)}"></label>
-    <div class="field full"><span>Timeline</span>${chipPick('timeline', TIMELINES, j.timeline, o=>TL_COLOR[o])}</div>
+    <div class="field full"><span>Timeline</span>${timelinePick(j.timeline)}</div>
     <div class="field full"><span>Category</span>${chipPick('category', CATEGORIES, j.category)}</div>
     <div class="full hint" id="catHint">${esc(CAT_HINT[j.category]||'')}</div>
     <label class="field"><span>Quoted hours (SIMON)</span><input type="number" step="0.25" data-f="hrs" value="${esc(j.hrs)}"></label>
@@ -1394,6 +1406,18 @@ function rateHTML(j){
     <label class="field"><span>Rate ($ per hour)</span><input type="number" inputmode="decimal" step="0.5" min="0" data-f="retailRate" value="${esc(j.retailRate??'')}" placeholder="e.g. 65"></label>
  ${used.length && me.isOwner && writeOK() ? `<div class="full rate-quick"><span class="muted">Rates you've used:</span> ${used.map(r=>`<button type="button" class="btn sm" data-rate="${r}">${money(r)}</button>`).join('')}</div>` : ''}
     <div class="full rate-calc" id="rateCalc">${rateCalcText(j)}</div>
+  </div>`;
+}
+// Timeline as a small month grid (start or end of May to Aug) plus the three open-ended choices
+const TL_MONTHS = [['May','1. May Start','2. May End'],['Jun','3. Jun Start','4. Jun End'],['Jul','5. July Start','6. July End'],['Aug','7. Aug Start','8. Aug End']];
+const TL_OPEN = [['0. ASAP','ASAP'],['1. Sooner The Better','Sooner the better'],['9. Anytime','Anytime']];
+function timelinePick(cur){
+  const w = writeOK();
+  const b = (v, label, cls='') => `<button type="button" class="${cls}${v===cur?' on':''}" data-cv="${esc(v)}" ${w?'':'disabled'} aria-pressed="${v===cur}" style="--c:${TL_COLOR[v]||'#607d8b'}" title="${esc(noNum(v))}">${esc(label)}</button>`;
+  const known = TIMELINES.includes(cur) || !cur;
+  return `<div class="tlpick" data-chip="timeline" role="group">
+    <div class="tl-grid">${TL_MONTHS.map(([m,st,en])=>`<div class="tl-m"><b>${m}</b><div class="tl-se">${b(st,'Start')}${b(en,'End')}</div></div>`).join('')}</div>
+    <div class="tl-open">${TL_OPEN.map(([v,l])=>b(v,l)).join('')}${known?'':b(cur, noNum(cur))}</div>
   </div>`;
 }
 function chipPick(field, opts, cur, color){
