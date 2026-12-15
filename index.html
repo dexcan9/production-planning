@@ -1651,8 +1651,8 @@ function openJob(id){
   if(!me.isOwner){ // Dexter's fields: the PM sees them but doesn't change them
     const lock = el=>{ el.disabled = true; el.title = 'Set by Dexter'; };
     ['hrs','pwHrs','season','simonRef','startDate','startNote','confirmedDates','clientName','pwDate','flagHazardAnalysis','flagNextDoorFlyers','flagFinalPayment','flagPayrollHours','inSchedule','flagSimonJobsite'].forEach(k=>$('#dBody').querySelectorAll(`[data-f="${k}"]`).forEach(lock));
-    $('#dBody').querySelectorAll('[data-type],[data-chip] [data-cv],[data-setstage],[data-p]:not([data-p="orderedForTp"]):not([data-p="orderedForProject"]):not([data-p="tpOrderDate"]),[data-pick],[data-track] button,[data-track] input,[data-tp] [data-t="dateTime"],[data-tp] [data-t="address"]').forEach(lock);
-    $('#dBody').querySelectorAll('#addTp,#addPo,#poNew,[data-delpo],[data-deltp],[data-usesugg],.cc-addpaint').forEach(el=>el.style.display='none');
+    $('#dBody').querySelectorAll('[data-type],[data-chip] [data-cv],[data-setstage],[data-track] button,[data-track] input,[data-tp] [data-t="dateTime"],[data-tp] [data-t="address"]').forEach(lock);
+    $('#dBody').querySelectorAll('#addTp,[data-delpo],[data-deltp]').forEach(el=>el.style.display='none');
     const dj = $('#delJob'); if(dj) dj.style.display = 'none';
     const dd = $('#dDetails .grid'); if(dd) dd.insertAdjacentHTML('afterbegin','<div class="full hint">Name, dates, hours, timeline, category and job type are set by Dexter.</div>');
   }
